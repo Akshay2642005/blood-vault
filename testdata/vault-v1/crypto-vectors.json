@@ -1,0 +1,32 @@
+{
+  "auth_hash": "dIZJX7UUZmD2bN8ieNCWyVhpTTJHxobVrC0GOKFnVdM=",
+  "cases": [
+    {
+      "checksum": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "ciphertext": "jWQ+qgj8Ee3r9//8ZaFOTqPjcD43evRMUkNi8A==",
+      "hash": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "plaintext": ""
+    },
+    {
+      "checksum": "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
+      "ciphertext": "uqZw/Z1ttuQ7QBS2tVpJTFyPifUgZb9/8GPX32A1+l3x",
+      "hash": "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
+      "plaintext": "hello"
+    },
+    {
+      "checksum": "h/P2v/X//FANBkmQQKVtPKQPpenzomitBfdHPYWoPIU=",
+      "ciphertext": "Df7wWOvh3t1M7Bw29m76bERKDbUWGJXzJz06lal5v6AJ+M3kqreuGEb3dVvVGeo/PfdSJMA=",
+      "hash": "h/P2v/X//FANBkmQQKVtPKQPpenzomitBfdHPYWoPIU=",
+      "plaintext": "sk_live_fixture_value_001"
+    },
+    {
+      "checksum": "gph4cwhfjEH6DDRkgVzRgMXp7GmtX7SntZeJrbD5X0Q=",
+      "ciphertext": "ZTHbBuZ9jumHK4ew1LuX4fIkveGmBks0RmVbaHMhQwNDKGanmsLaXPl4WJMO3rKEKZUT6w==",
+      "hash": "gph4cwhfjEH6DDRkgVzRgMXp7GmtX7SntZeJrbD5X0Q=",
+      "plaintext": "unicode value: café ✓"
+    }
+  ],
+  "key": "FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA=",
+  "password": "VaultFixture1!",
+  "salt": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+}

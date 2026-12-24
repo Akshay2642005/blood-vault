@@ -1,0 +1,220 @@
+{
+  "password": "VaultFixture1!",
+  "projects": [
+    {
+      "created_by": "fixture",
+      "description": "Second fixture project",
+      "environments": [
+        {
+          "name": "development",
+          "protected": false,
+          "requires_mfa": false,
+          "secrets": [
+            {
+              "checksum": "SP+iP+CsaelelxmYKmUmkMqXAHggMBLGyfzLSclHlS8=",
+              "created_at": "2026-12-26T07:09:44.963523Z",
+              "created_by": "fixture",
+              "expires_at": null,
+              "key": "ANALYTICS_TOKEN",
+              "metadata": {},
+              "owner": "fixture",
+              "rotate_at": null,
+              "tags": [
+                "analytics"
+              ],
+              "type": "generic",
+              "updated_at": "2026-12-26T07:09:44.963523Z",
+              "updated_by": "",
+              "value": "analytics-fixture-token",
+              "version": 1,
+              "versions": [
+                {
+                  "checksum": "SP+iP+CsaelelxmYKmUmkMqXAHggMBLGyfzLSclHlS8=",
+                  "created_at": "2026-12-26T07:09:44.963523Z",
+                  "created_by": "fixture",
+                  "value": "analytics-fixture-token",
+                  "version": 1
+                }
+              ]
+            }
+          ],
+          "secrets_count": 1,
+          "type": "development"
+        },
+        {
+          "name": "production",
+          "protected": true,
+          "requires_mfa": true,
+          "secrets": [],
+          "secrets_count": 0,
+          "type": "production"
+        },
+        {
+          "name": "staging",
+          "protected": false,
+          "requires_mfa": false,
+          "secrets": [],
+          "secrets_count": 0,
+          "type": "staging"
+        }
+      ],
+      "id": "9da368b292438215fff408debe238522",
+      "name": "analytics"
+    },
+    {
+      "created_by": "fixture",
+      "description": "Fixture application",
+      "environments": [
+        {
+          "name": "development",
+          "protected": false,
+          "requires_mfa": false,
+          "secrets": [
+            {
+              "checksum": "XLClA9fn32k4Or3tSf4T5PWrBKQBQzdmWoTLk3TjhFc=",
+              "created_at": "2026-12-26T07:09:44.962926Z",
+              "created_by": "fixture",
+              "expires_at": null,
+              "key": "API_KEY",
+              "metadata": {
+                "team": "backend"
+              },
+              "owner": "fixture",
+              "rotate_at": null,
+              "tags": [
+                "backend",
+                "api",
+                "rotated"
+              ],
+              "type": "api_key",
+              "updated_at": "2026-12-26T07:09:44.963143Z",
+              "updated_by": "fixture",
+              "value": "sk_live_fixture_value_002",
+              "version": 2,
+              "versions": [
+                {
+                  "checksum": "h/P2v/X//FANBkmQQKVtPKQPpenzomitBfdHPYWoPIU=",
+                  "created_at": "2026-12-26T07:09:44.962926Z",
+                  "created_by": "fixture",
+                  "value": "sk_live_fixture_value_001",
+                  "version": 1
+                },
+                {
+                  "checksum": "XLClA9fn32k4Or3tSf4T5PWrBKQBQzdmWoTLk3TjhFc=",
+                  "created_at": "2026-12-26T07:09:44.963207Z",
+                  "created_by": "fixture",
+                  "value": "sk_live_fixture_value_002",
+                  "version": 2
+                }
+              ]
+            },
+            {
+              "checksum": "8bWGt14QdAzPHdwjeQs/VafFJo/JaF9PwMLoV17KFZ0=",
+              "created_at": "2026-12-26T07:09:44.963233Z",
+              "created_by": "fixture",
+              "expires_at": null,
+              "key": "TEMP_TOKEN",
+              "metadata": {},
+              "owner": "fixture",
+              "rotate_at": null,
+              "tags": [
+                "temp"
+              ],
+              "type": "generic",
+              "updated_at": "2026-12-26T07:09:44.963233Z",
+              "updated_by": "",
+              "value": "ephemeral-fixture-token",
+              "version": 1,
+              "versions": [
+                {
+                  "checksum": "8bWGt14QdAzPHdwjeQs/VafFJo/JaF9PwMLoV17KFZ0=",
+                  "created_at": "2026-12-26T07:09:44.963233Z",
+                  "created_by": "fixture",
+                  "value": "ephemeral-fixture-token",
+                  "version": 1
+                }
+              ]
+            }
+          ],
+          "secrets_count": 2,
+          "type": "development"
+        },
+        {
+          "name": "production",
+          "protected": true,
+          "requires_mfa": true,
+          "secrets": [
+            {
+              "checksum": "VEJmjJoom2b1XZMtdDQL3eJTlnVw+lLh22njuWiBvFw=",
+              "created_at": "2026-12-26T07:09:44.963335Z",
+              "created_by": "fixture",
+              "expires_at": null,
+              "key": "DB_PASSWORD",
+              "metadata": {
+                "tier": "primary"
+              },
+              "owner": "fixture",
+              "rotate_at": null,
+              "tags": [
+                "database"
+              ],
+              "type": "password",
+              "updated_at": "2026-12-26T07:09:44.963335Z",
+              "updated_by": "",
+              "value": "fixture-db-pass-42",
+              "version": 1,
+              "versions": [
+                {
+                  "checksum": "VEJmjJoom2b1XZMtdDQL3eJTlnVw+lLh22njuWiBvFw=",
+                  "created_at": "2026-12-26T07:09:44.963335Z",
+                  "created_by": "fixture",
+                  "value": "fixture-db-pass-42",
+                  "version": 1
+                }
+              ]
+            }
+          ],
+          "secrets_count": 1,
+          "type": "production"
+        },
+        {
+          "name": "staging",
+          "protected": false,
+          "requires_mfa": false,
+          "secrets": [
+            {
+              "checksum": "ipr3e0fT3vhO+eobWwle9TxoBFQK+rxko1Ri1Gw2f10=",
+              "created_at": "2026-12-26T07:09:44.96343Z",
+              "created_by": "fixture",
+              "expires_at": null,
+              "key": "STAGING_KEY",
+              "metadata": {},
+              "owner": "fixture",
+              "rotate_at": null,
+              "tags": [],
+              "type": "generic",
+              "updated_at": "2026-12-26T07:09:44.96343Z",
+              "updated_by": "",
+              "value": "stage-fixture-123",
+              "version": 1,
+              "versions": [
+                {
+                  "checksum": "ipr3e0fT3vhO+eobWwle9TxoBFQK+rxko1Ri1Gw2f10=",
+                  "created_at": "2026-12-26T07:09:44.96343Z",
+                  "created_by": "fixture",
+                  "value": "stage-fixture-123",
+                  "version": 1
+                }
+              ]
+            }
+          ],
+          "secrets_count": 1,
+          "type": "staging"
+        }
+      ],
+      "id": "f9f69a7d5dc5e22e2fd6c52539db2735",
+      "name": "myapp"
+    }
+  ],
+  "schema_version": 1
+}
