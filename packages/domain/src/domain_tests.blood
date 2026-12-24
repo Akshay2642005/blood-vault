@@ -1,0 +1,71 @@
+namespace vault_domain_tests
+
+test "normalizes environment aliases" {
+    std.test.assert_eq("dev", vault.domain.normalize_environment("dev"), "development")
+    std.test.assert_eq("prod", vault.domain.normalize_environment("prod"), "production")
+    std.test.assert_eq("stage", vault.domain.normalize_environment("stage"), "staging")
+    std.test.assert_eq("custom", vault.domain.normalize_environment("stable"), "stable")
+}
+
+test "validates project and environment names" {
+    assert vault.domain.validate_project_name("myapp").is_ok()
+    assert vault.domain.validate_project_name("my-app_2").is_ok()
+    assert vault.domain.validate_project_name("").is_err()
+    assert vault.domain.validate_project_name("bad name").is_err()
+    assert vault.domain.validate_environment_name("staging").is_ok()
+    assert vault.domain.validate_environment_name("bad env").is_err()
+}
+
+test "validates secret keys and values" {
+    assert vault.domain.validate_secret_key("API_KEY").is_ok()
+    assert vault.domain.validate_secret_key("").is_err()
+    assert vault.domain.validate_secret_key("BAD=KEY").is_err()
+    assert vault.domain.validate_secret_key("BAD\nKEY").is_err()
+    assert vault.domain.validate_secret_value("value").is_ok()
+}
+
+test "validates secret and environment types" {
+    assert vault.domain.valid_secret_type("generic")
+    assert vault.domain.valid_secret_type("api_key")
+    assert !vault.domain.valid_secret_type("bogus")
+    assert vault.domain.valid_environment_type("production")
+    assert !vault.domain.valid_environment_type("unknown")
+}
+
+test "default environments protect production" {
+    let envs = vault.domain.default_environments()
+    std.test.assert_eq("count", envs.len(), 3u64)
+    std.test.assert_eq("dev", envs[0].name, "development")
+    std.test.assert_eq("stage", envs[1].name, "staging")
+    std.test.assert_eq("prod", envs[2].name, "production")
+    assert envs[2].protected
+    assert envs[2].requires_mfa
+    assert !envs[0].protected
+}
+
+test "finds environment through alias" {
+    let project = vault.domain.Project {
+        id: "p1".clone(),
+        name: "myapp".clone(),
+        description: "".clone(),
+        environments: vault.domain.default_environments(),
+        config: vault.domain.ProjectConfig {},
+        created_at: "now".clone(),
+        created_by: "tester".clone(),
+        updated_at: "now".clone(),
+        team: [],
+    }
+    let found = vault.domain.find_environment(project, "prod")
+    assert found.is_some()
+    if found is .Some(env) {
+        std.test.assert_eq("found", env.name, "production")
+    }
+    assert vault.domain.find_environment(project, "missing").is_none()
+}
+
+test "sorts strings" {
+    let items: Vec<str> = ["beta".clone(), "alpha".clone(), "gamma".clone()]
+    let sorted = vault.domain.sort_strings(mut items)
+    std.test.assert_eq("first", sorted[0], "alpha")
+    std.test.assert_eq("last", sorted[2], "gamma")
+}

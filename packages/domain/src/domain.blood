@@ -1,0 +1,203 @@
+// Domain models and pure validation for the local Vault workspace.
+namespace vault.domain
+
+pub const VERSION: str = "0.1.0"
+
+pub const ENV_DEVELOPMENT: str = "development"
+pub const ENV_STAGING: str = "staging"
+pub const ENV_PRODUCTION: str = "production"
+pub const ENV_CUSTOM: str = "custom"
+
+pub const SYNC_NOT_ENABLED: str = "not_enabled"
+
+pub const TYPE_GENERIC: str = "generic"
+pub const TYPE_API_KEY: str = "api_key"
+pub const TYPE_PASSWORD: str = "password"
+pub const TYPE_SSH_KEY: str = "ssh_key"
+pub const TYPE_OAUTH_TOKEN: str = "oauth_token"
+pub const TYPE_CERTIFICATE: str = "certificate"
+pub const TYPE_DATABASE_URL: str = "database_url"
+
+pub fn normalize_environment(name: str) -> str {
+    if name == "dev" { return "development".clone() }
+    if name == "prod" { return "production".clone() }
+    if name == "stage" { return "staging".clone() }
+    name.clone()
+}
+
+pub fn valid_identifier(s: str) -> bool {
+    if s.len() == 0u64 { return false }
+    let bytes = std.bytes.of_str(s)
+    let first = bytes[0u64]
+    let first_ok = (first >= 65u8 && first <= 90u8)
+        || (first >= 97u8 && first <= 122u8)
+        || first == 95u8
+    if !first_ok { return false }
+    let i = 1u64
+    while i < bytes.len() {
+        let b = bytes[i]
+        let ok = (b >= 65u8 && b <= 90u8)
+            || (b >= 97u8 && b <= 122u8)
+            || (b >= 48u8 && b <= 57u8)
+            || b == 95u8
+            || b == 45u8
+        if !ok { return false }
+        i += 1u64
+    }
+    true
+}
+
+pub fn validate_project_name(name: str) -> Result<(), str> {
+    let trimmed = std.text.trim(name)
+    if trimmed.len() == 0u64 { return .Err("project name cannot be empty".clone()) }
+    if trimmed.len() > 256u64 { return .Err("project name cannot exceed 256 characters".clone()) }
+    if !valid_identifier(trimmed) {
+        return .Err("project name must contain only alphanumeric characters, dashes, and underscores".clone())
+    }
+    .Ok(())
+}
+
+pub fn validate_environment_name(name: str) -> Result<(), str> {
+    let trimmed = std.text.trim(name)
+    if trimmed.len() == 0u64 { return .Err("environment name cannot be empty".clone()) }
+    if trimmed.len() > 64u64 { return .Err("environment name cannot exceed 64 characters".clone()) }
+    if !valid_identifier(trimmed) {
+        return .Err("environment name must contain only alphanumeric characters, dashes, and underscores".clone())
+    }
+    .Ok(())
+}
+
+pub fn validate_secret_key(key: str) -> Result<(), str> {
+    let trimmed = std.text.trim(key)
+    if trimmed.len() == 0u64 { return .Err("secret key cannot be empty".clone()) }
+    if trimmed.len() > 256u64 { return .Err("secret key too long (max 256 characters)".clone()) }
+    let bad = trimmed.contains("=") || trimmed.contains("\n") || trimmed.contains("\r") || trimmed.contains("\t")
+    if bad { return .Err("secret key cannot contain =, newlines, tabs, or carriage returns".clone()) }
+    .Ok(())
+}
+
+pub fn validate_secret_value(value: str) -> Result<(), str> {
+    if value.len() > 1048576u64 { return .Err("secret value too long (max 1MB)".clone()) }
+    .Ok(())
+}
+
+pub fn valid_secret_type(t: str) -> bool {
+    t == TYPE_GENERIC || t == TYPE_API_KEY || t == TYPE_PASSWORD || t == TYPE_SSH_KEY
+        || t == TYPE_OAUTH_TOKEN || t == TYPE_CERTIFICATE || t == TYPE_DATABASE_URL
+}
+
+pub fn valid_environment_type(t: str) -> bool {
+    t == ENV_DEVELOPMENT || t == ENV_STAGING || t == ENV_PRODUCTION || t == ENV_CUSTOM
+}
+
+@derive(std.Eq, std.Show)
+pub struct ProjectConfig {
+    pub auto_rotate: bool = false
+    pub rotation_interval: i64 = 0
+    pub default_tags: Vec<str> = []
+    pub metadata: Vec<(str, str)> = []
+}
+
+@derive(std.Eq, std.Show)
+pub struct TeamMember {
+    pub user_id: str = ""
+    pub role: str = ""
+    pub scopes: Vec<str> = []
+}
+
+@derive(std.Eq, std.Show)
+pub struct Environment {
+    pub id: str = ""
+    pub project_id: str = ""
+    pub name: str = ""
+    pub env_type: str = ""
+    pub protected: bool = false
+    pub requires_mfa: bool = false
+}
+
+@derive(std.Eq, std.Show)
+pub struct Project {
+    pub id: str = ""
+    pub name: str = ""
+    pub description: str = ""
+    pub environments: Vec<Environment> = []
+    pub config: ProjectConfig = ProjectConfig {}
+    pub created_at: str = ""
+    pub created_by: str = ""
+    pub updated_at: str = ""
+    pub team: Vec<TeamMember> = []
+}
+
+@derive(std.Eq, std.Show)
+pub struct Secret {
+    pub id: str = ""
+    pub project_id: str = ""
+    pub environment: str = ""
+    pub key: str = ""
+    pub value: str = ""
+    pub secret_type: str = "generic"
+    pub tags: Vec<str> = []
+    pub metadata: Vec<(str, str)> = []
+    pub version: u64 = 1
+    pub previous_id: Option<str> = .None
+    pub created_at: str = ""
+    pub created_by: str = ""
+    pub updated_at: str = ""
+    pub updated_by: str = ""
+    pub expires_at: Option<str> = .None
+    pub rotate_at: Option<str> = .None
+    pub owner: str = ""
+    pub checksum: str = ""
+    pub sync_status: str = "not_enabled"
+    pub last_synced_at: Option<str> = .None
+}
+
+@derive(std.Eq, std.Show)
+pub struct SecretVersion {
+    pub id: str = ""
+    pub secret_id: str = ""
+    pub value: str = ""
+    pub version: u64 = 1
+    pub created_at: str = ""
+    pub created_by: str = ""
+    pub checksum: str = ""
+}
+
+@derive(std.Eq, std.Show)
+pub struct VaultMetadata {
+    pub version: u64 = 1
+    pub salt: str = ""
+    pub auth_hash: str = ""
+    pub created_at: str = ""
+    pub updated_at: str = ""
+}
+
+pub fn default_environments() -> Vec<Environment> {
+    let out: Vec<Environment> = []
+    out.push(Environment { name: "development".clone(), env_type: "development".clone() })
+    out.push(Environment { name: "staging".clone(), env_type: "staging".clone() })
+    out.push(Environment {
+        name: "production".clone(),
+        env_type: "production".clone(),
+        protected: true,
+        requires_mfa: true,
+    })
+    out
+}
+
+pub fn find_environment(project: Project, name: str) -> Option<Environment> {
+    let wanted = normalize_environment(name)
+    for env in project.environments {
+        if env.name == wanted { return .Some(env.clone()) }
+    }
+    .None
+}
+
+pub fn sort_strings(mut items: Vec<str>) -> Vec<str> {
+    items.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    let out: Vec<str> = []
+    for item in items {
+        out.push(item.clone())
+    }
+    out
+}
