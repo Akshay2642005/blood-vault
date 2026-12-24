@@ -1,0 +1,10 @@
+Package {
+    name: "vault.ui"
+    version: "0.1.0"
+    src: "src"
+    deps: [
+        Dep { name: "vault.domain" }
+    ]
+    caps: []
+    test_caps: []
+}

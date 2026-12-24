@@ -1,0 +1,47 @@
+test "clean_inline neutralizes escapes and newlines" {
+    let out = vault.ui.clean_inline("a\x1b[31mb\nc\td")
+    assert !out.contains("\x1b")
+    assert out.contains("␛")
+    assert !out.contains("\n")
+    assert !out.contains("\t")
+}
+
+test "paint wraps and honors color off" {
+    let colored = vault.ui.paint("hello", vault.ui.sgr_error(), true)
+    assert colored.contains("\x1b[38;2;255;40;68m")
+    assert colored.ends_with("\x1b[0m")
+    std.test.assert_eq("plain paint", "hello", vault.ui.paint("hello", vault.ui.sgr_error(), false))
+}
+
+test "masked secret never contains value" {
+    let tags: Vec<str> = ["backend".clone()]
+    let out = vault.ui.render_secret("API_KEY", "api_key", 1u64, "2026-12-26T00:00:00Z", "2026-12-26T00:00:00Z", tags, "super-secret-value", false, false)
+    assert out.contains("API_KEY")
+    assert out.contains("**********")
+    assert !out.contains("super-secret-value")
+    assert !out.contains("\x1b")
+}
+
+test "revealed secret includes value and colors are optional" {
+    let tags: Vec<str> = []
+    let plain = vault.ui.render_secret("API_KEY", "generic", 2u64, "now", "later", tags, "super-secret-value", true, false)
+    assert plain.contains("super-secret-value")
+    assert !plain.contains("\x1b")
+    let colored = vault.ui.paint("error", vault.ui.sgr_error(), true)
+    assert colored.contains("\x1b[38;2;255;40;68m")
+}
+
+test "run dry renders names only" {
+    let names: Vec<str> = ["API_KEY".clone(), "DB_PASSWORD".clone()]
+    let out = vault.ui.render_run_dry(2u64, "env", names, false)
+    assert out.contains("API_KEY")
+    assert out.contains("DB_PASSWORD")
+    assert !out.contains("\x1b")
+}
+
+test "renderers are deterministic" {
+    let rows: Vec<(str, str, str)> = [("+".clone(), "KEY".clone(), "added".clone())]
+    let a = vault.ui.render_diff(rows.clone(), true)
+    let b = vault.ui.render_diff(rows, true)
+    std.test.assert_eq("diff deterministic", a, b)
+}
