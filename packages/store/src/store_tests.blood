@@ -1,0 +1,140 @@
+test "migrations and vault lifecycle" {
+    provide { std.sys.Clock.Fixed, std.sys.Random.Live, sql.sqlite.Memory, std.sys.SystemFs } {
+        let applied = vault.store.apply_migrations("migrations")?
+        std.test.assert_eq("migration files", 2u64, applied)
+        assert !vault.store.is_initialized()?
+        let session = vault.store.create_vault("VaultFixture1!")?
+        assert vault.store.is_initialized()?
+        let unlocked = vault.store.unlock("VaultFixture1!")?
+        std.test.assert_eq("key length", 32u64, unlocked.key.len())
+        let empty: Vec<u8> = []
+        let bad = vault.store.unlock("WrongPass1!") catch {
+            vault.store.StoreError.InvalidPassword => vault.store.Session { key: empty.clone() },
+            _ => {
+                assert false
+                vault.store.Session { key: empty.clone() }
+            },
+        }
+        std.test.assert_eq("wrong password leaves empty key", 0u64, bad.key.len())
+        let again = vault.store.create_vault("VaultFixture1!") catch {
+            vault.store.StoreError.AlreadyInitialized => vault.store.Session { key: empty.clone() },
+            _ => {
+                assert false
+                vault.store.Session { key: empty.clone() }
+            },
+        }
+        std.test.assert_eq("second init rejected", 0u64, again.key.len())
+        std.test.assert_eq("session key length", 32u64, session.key.len())
+    }
+}
+
+test "project defaults and secret lifecycle" {
+    provide { std.sys.Clock.Fixed, std.sys.Random.Live, sql.sqlite.Memory, std.sys.SystemFs } {
+        let applied = vault.store.apply_migrations("migrations")?
+        assert applied == 2u64
+        let session = vault.store.create_vault("VaultFixture1!")?
+        let project = vault.store.create_project("myapp", "Fixture application", "tester")?
+        std.test.assert_eq("project name", "myapp", project.name.clone())
+        std.test.assert_eq("default environments", 3u64, project.environments.len())
+        let production = vault.store.get_environment(project.id.clone(), "prod")?
+        if production is .Some(env) {
+            assert env.protected
+            assert env.requires_mfa
+        } else {
+            assert false
+        }
+        let tags: Vec<str> = ["backend".clone(), "api".clone()]
+        let metadata: Vec<(str, str)> = [("team".clone(), "backend".clone())]
+        let created = vault.store.create_secret(
+            project.id.clone(),
+            "dev",
+            "API_KEY",
+            "sk_live_fixture_value_001",
+            "api_key",
+            tags.clone(),
+            metadata.clone(),
+            .None,
+            .None,
+            "tester",
+            vault.store.Session { key: session.key.clone() },
+        )?
+        std.test.assert_eq("created version", 1u64, created.version)
+        let fetched = vault.store.get_secret(
+            project.id.clone(),
+            "development",
+            "API_KEY",
+            vault.store.Session { key: session.key.clone() },
+        )?
+        if fetched is .Some(found) {
+            std.test.assert_eq("decrypted value", "sk_live_fixture_value_001".clone(), found.value.clone())
+            std.test.assert_eq("tags", tags.clone(), found.tags.clone())
+            std.test.assert_eq("metadata", metadata.clone(), found.metadata.clone())
+        } else {
+            assert false
+        }
+        let metadata2: Vec<(str, str)> = [("team".clone(), "core".clone())]
+        let updated = vault.store.update_secret(
+            project.id.clone(),
+            "dev",
+            "API_KEY",
+            "sk_live_fixture_value_002",
+            .Some("api_key".clone()),
+            .Some(tags.clone()),
+            .Some(metadata2.clone()),
+            .Some("2026-12-30T00:00:00Z".clone()),
+            .Some("2026-12-25T00:00:00Z".clone()),
+            "tester",
+            vault.store.Session { key: session.key.clone() },
+        )?
+        std.test.assert_eq("updated version", 2u64, updated.version)
+        let rotated = vault.store.rotate_secret(
+            project.id.clone(),
+            "dev",
+            "API_KEY",
+            .Some("rotated-fixture-value".clone()),
+            16u64,
+            .None,
+            .None,
+            "tester",
+            vault.store.Session { key: session.key.clone() },
+        )?
+        std.test.assert_eq("rotated version", 3u64, rotated.version)
+        let versions = vault.store.list_secret_versions(
+            created.id.clone(),
+            vault.store.Session { key: session.key.clone() },
+        )?
+        std.test.assert_eq("version history length", 3u64, versions.len())
+        let hits = vault.store.search_metadata("API_KEY")?
+        assert hits.len() > 0u64
+        let searched = hits[0u64]
+        std.test.assert_eq("search result key", "API_KEY", searched.key.clone())
+        std.test.assert_eq("search value stays empty", 0u64, searched.value.len())
+        let removed = vault.store.delete_secret(project.id.clone(), "development", "API_KEY")?
+        assert removed
+        let gone = vault.store.get_secret(
+            project.id.clone(),
+            "development",
+            "API_KEY",
+            vault.store.Session { key: session.key.clone() },
+        )?
+        assert gone is .None
+        let deleted = vault.store.delete_project("myapp")?
+        assert deleted
+        let missing = vault.store.find_project_by_name("myapp")?
+        assert missing is .None
+    }
+}
+
+test "json helpers round trip" {
+    std.test.assert_eq("escape", "a\\\"b\\n".clone(), vault.store.json_escape("a\"b\n"))
+    let tags: Vec<str> = ["backend".clone(), "a\"b".clone()]
+    let encoded = vault.store.encode_tags(tags.clone())
+    let decoded = vault.store.decode_tags(encoded.clone()) catch { _ => [] }
+    std.test.assert_eq("tags round trip", tags.clone(), decoded)
+    let metadata: Vec<(str, str)> = [("team".clone(), "backend".clone())]
+    let encoded_meta = vault.store.encode_metadata(metadata.clone())
+    let decoded_meta = vault.store.decode_metadata(encoded_meta.clone()) catch { _ => [] }
+    std.test.assert_eq("metadata round trip", metadata.clone(), decoded_meta)
+    std.test.assert_eq("empty tags", "[]".clone(), vault.store.encode_tags([]))
+    std.test.assert_eq("empty metadata", "{}".clone(), vault.store.encode_metadata([]))
+}
