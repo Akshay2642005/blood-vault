@@ -1,0 +1,163 @@
+namespace vault.crypto
+
+pub const SALT_SIZE: u64 = 32u64
+pub const KEY_SIZE: u64 = 32u64
+pub const NONCE_SIZE: u64 = 12u64
+pub const ARGON2_TIME: u32 = 3u32
+pub const ARGON2_MEMORY: u32 = 65536u32
+pub const ARGON2_THREADS: u32 = 4u32
+pub const KEY_LENGTH: u64 = 32u64
+
+@derive(std.Eq, std.Show)
+pub enum CryptoError {
+    InvalidKeySize,
+    RandomFailed,
+    DeriveFailed,
+    InvalidAuthHash,
+    EncryptFailed,
+    InvalidBase64,
+    CiphertextTooShort,
+    DecryptFailed,
+    ChecksumMismatch,
+}
+
+@derive(std.Eq, std.Show)
+pub struct EncryptedValue {
+    pub ciphertext: str,
+    pub checksum: str,
+}
+
+pub fn random_bytes(n: u64) -> Vec<u8> needs { std.sys.Random } fails { CryptoError } {
+    try {
+        std.sys.Random.bytes(n)?
+    } catch {
+        _ => fail .RandomFailed,
+    }
+}
+
+pub fn random_hex(n: u64) -> str needs { std.sys.Random } fails { CryptoError } {
+    let bytes = random_bytes(n)?
+    std.enc.hex_str(bytes)
+}
+
+pub fn generate_salt() -> Vec<u8> needs { std.sys.Random } fails { CryptoError } {
+    random_bytes(SALT_SIZE)?
+}
+
+pub fn derive_key(password: str, salt: [u8]) -> Vec<u8> fails { CryptoError } {
+    try {
+        std.crypto.argon2id(
+            std.bytes.of_str(password),
+            salt,
+            ARGON2_MEMORY,
+            ARGON2_TIME,
+            ARGON2_THREADS,
+            KEY_LENGTH,
+        )?
+    } catch {
+        _ => fail .DeriveFailed,
+    }
+}
+
+pub fn auth_hash(key: [u8]) -> str {
+    let digest: [u8; 32] = std.crypto.sha256(key)
+    std.enc.base64_str(digest, .Standard)
+}
+
+pub fn verify_auth_hash(key: [u8], expected: str) -> bool {
+    let wanted = std.enc.base64_decode_vec(std.bytes.of_str(expected), .Standard) catch {
+        _ => return false,
+    }
+    let digest: [u8; 32] = std.crypto.sha256(key)
+    std.crypto.ct_eq(wanted, digest)
+}
+
+pub fn encrypt_value(plaintext: [u8], key: [u8]) -> str needs { std.sys.Random } fails { CryptoError } {
+    if key.len() != KEY_SIZE {
+        fail .InvalidKeySize
+    }
+    let nonce = random_bytes(NONCE_SIZE)?
+    let sealed = std.bytes.Bytes.new()
+    try {
+        std.crypto.aes_gcm_seal(key, nonce, [], plaintext, mut sealed)?
+    } catch {
+        _ => fail .EncryptFailed,
+    }
+    let combined = std.bytes.Bytes.new()
+    for b in nonce {
+        combined.push_byte(b)
+    }
+    for b in sealed.view_of() {
+        combined.push_byte(b)
+    }
+    std.enc.base64_str(combined.view_of(), .Standard)
+}
+
+pub fn decrypt_value(encoded: str, key: [u8]) -> Vec<u8> fails { CryptoError } {
+    if key.len() != KEY_SIZE {
+        fail .InvalidKeySize
+    }
+    let raw = try {
+        std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard)?
+    } catch {
+        _ => fail .InvalidBase64,
+    }
+    if raw.len() < NONCE_SIZE + 16u64 {
+        fail .CiphertextTooShort
+    }
+    let nonce = std.bytes.Bytes.new()
+    let sealed = std.bytes.Bytes.new()
+    let i = 0u64
+    for b in raw {
+        if i < NONCE_SIZE {
+            nonce.push_byte(b)
+        } else {
+            sealed.push_byte(b)
+        }
+        i += 1u64
+    }
+    let out = std.bytes.Bytes.new()
+    try {
+        std.crypto.aes_gcm_open(key, nonce.view_of(), [], sealed.view_of(), mut out)?
+    } catch {
+        _ => fail .DecryptFailed,
+    }
+    out.into_vec()
+}
+
+pub fn checksum(data: [u8]) -> str {
+    let digest: [u8; 32] = std.crypto.sha256(data)
+    std.enc.base64_str(digest, .Standard)
+}
+
+pub fn verify_checksum(data: [u8], expected: str) -> bool {
+    let wanted = std.enc.base64_decode_vec(std.bytes.of_str(expected), .Standard) catch {
+        _ => return false,
+    }
+    let digest: [u8; 32] = std.crypto.sha256(data)
+    std.crypto.ct_eq(wanted, digest)
+}
+
+pub fn random_token(length: u64) -> str needs { std.sys.Random } fails { CryptoError } {
+    let bytes = random_bytes(length)?
+    std.enc.base64_str(bytes, .Standard)
+}
+
+pub fn encrypt_with_checksum(plaintext: [u8], key: [u8]) -> EncryptedValue needs { std.sys.Random } fails { CryptoError } {
+    EncryptedValue {
+        ciphertext: encrypt_value(plaintext, key)?,
+        checksum: checksum(plaintext),
+    }
+}
+
+pub fn decrypt_and_verify(ciphertext: str, expected_checksum: str, key: [u8]) -> Vec<u8> fails { CryptoError } {
+    let plaintext = decrypt_value(ciphertext, key)?
+    if !verify_checksum(plaintext, expected_checksum) {
+        fail .ChecksumMismatch
+    }
+    plaintext
+}
+
+pub fn wipe(mut bytes: std.bytes.Bytes) {
+    bytes.zeroize()
+}

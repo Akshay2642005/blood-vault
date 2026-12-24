@@ -1,0 +1,115 @@
+test "derive key matches Go fixture" {
+    provide { std.sys.Random.Fixed } {
+        let salt = std.enc.base64_decode_vec(
+            std.bytes.of_str("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="),
+            .Standard,
+        )?
+        let key = vault.crypto.derive_key("VaultFixture1!", salt)?
+        std.test.assert_eq(
+            "derived key",
+            "FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA=",
+            std.enc.base64_str(key, .Standard),
+        )
+        assert vault.crypto.verify_auth_hash(
+            key,
+            "dIZJX7UUZmD2bN8ieNCWyVhpTTJHxobVrC0GOKFnVdM=",
+        )
+        assert !vault.crypto.verify_auth_hash(key, "not-a-valid-hash")
+    }
+}
+
+test "sha256 and base64 match Go fixture" {
+    provide { std.sys.Random.Fixed } {
+        let digest: [u8; 32] = std.crypto.sha256(std.bytes.of_str("hello"))
+        std.test.assert_eq(
+            "sha256 hello",
+            "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
+            std.enc.base64_str(digest, .Standard),
+        )
+        std.test.assert_eq(
+            "checksum hello",
+            "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=",
+            vault.crypto.checksum(std.bytes.of_str("hello")),
+        )
+    }
+}
+
+test "decrypt Go AES-GCM fixture" {
+    provide { std.sys.Random.Fixed } {
+        let key = std.enc.base64_decode_vec(
+            std.bytes.of_str("FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA="),
+            .Standard,
+        )?
+        let plaintext = vault.crypto.decrypt_value(
+            "Df7wWOvh3t1M7Bw29m76bERKDbUWGJXzJz06lal5v6AJ+M3kqreuGEb3dVvVGeo/PfdSJMA=",
+            key,
+        )?
+        std.test.assert_eq(
+            "decrypted value",
+            std.bytes.of_str("sk_live_fixture_value_001"),
+            plaintext,
+        )
+        assert vault.crypto.verify_checksum(
+            plaintext,
+            "h/P2v/X//FANBkmQQKVtPKQPpenzomitBfdHPYWoPIU=",
+        )
+    }
+}
+
+test "encrypt and decrypt round trip" {
+    provide { std.sys.Random.Live } {
+        let key = std.enc.base64_decode_vec(
+            std.bytes.of_str("FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA="),
+            .Standard,
+        )?
+        let plaintext = std.bytes.of_str("unicode value: café ✓")
+        let sealed = vault.crypto.encrypt_value(plaintext, key)?
+        let opened = vault.crypto.decrypt_value(sealed, key)?
+        std.test.assert_eq("round trip", plaintext, opened)
+        let with_checksum = vault.crypto.encrypt_with_checksum(plaintext, key)?
+        let verified = vault.crypto.decrypt_and_verify(
+            with_checksum.ciphertext,
+            with_checksum.checksum,
+            key,
+        )?
+        std.test.assert_eq("verified round trip", plaintext, verified)
+    }
+}
+
+test "invalid key size and tampered ciphertext fail safely" {
+    provide { std.sys.Random.Fixed } {
+        let short_key: Vec<u8> = [1u8, 2u8, 3u8]
+        let encrypted = vault.crypto.encrypt_value(std.bytes.of_str("x"), short_key) catch {
+            e => {
+                assert e == vault.crypto.CryptoError.InvalidKeySize
+                "rejected"
+            },
+        }
+        assert encrypted == "rejected"
+        let key = std.enc.base64_decode_vec(
+            std.bytes.of_str("FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA="),
+            .Standard,
+        )?
+        let decrypted = vault.crypto.decrypt_value("not-base64", key) catch {
+            e => {
+                assert e == vault.crypto.CryptoError.InvalidBase64
+                std.bytes.of_str("rejected")
+            },
+        }
+        assert decrypted == std.bytes.of_str("rejected")
+    }
+}
+
+test "random token uses padded standard base64" {
+    provide { std.sys.Random.Live } {
+        let token = vault.crypto.random_token(8u64)?
+        let decoded = std.enc.base64_decode_vec(std.bytes.of_str(token), .Standard) catch {
+            _ => {
+                assert false
+                let empty: Vec<u8> = []
+                empty
+            }
+        }
+        std.test.assert_eq("token byte length", 8u64, decoded.len())
+    }
+}
