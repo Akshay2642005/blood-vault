@@ -1,0 +1,143 @@
+namespace vault.config
+
+@derive(std.Eq, std.Show)
+pub enum ConfigError {
+    ExplicitFileMissing,
+    InvalidYaml,
+    IoError,
+    InvalidType,
+}
+
+@derive(std.Eq, std.Show, std.Default)
+pub struct Config {
+    pub primary_type: str = "sqlite",
+    pub primary_path: str = "~/.local/share/vault/vault.db",
+    pub backup_type: str = "sqlite",
+    pub backup_path: str = "~/.local/share/vault/vault.backup.db",
+    pub legacy_type: str = "",
+    pub legacy_path: str = "",
+}
+
+pub fn defaults() -> Config {
+    Config {}
+}
+
+pub fn default_config_path() -> str needs { std.sys.Env } {
+    let home = env_home() ?? "~"
+    "${home}/.config/vault/config.yaml"
+}
+
+priv fn env_home() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var("HOME") is .Some(home) {
+        return .Some(home)
+    }
+    std.sys.Env.var("USERPROFILE")
+}
+
+pub fn expand_tilde(path: str) -> str needs { std.sys.Env } {
+    if path == "~" {
+        if env_home() is .Some(home) { return home }
+        return "~".clone()
+    }
+    if path.starts_with("~/") {
+        if env_home() is .Some(home) {
+            return "${home}/${path[2u64..]}"
+        }
+    }
+    path.clone()
+}
+
+priv fn scalar_string(doc: yaml.Doc, id: Option<yaml.NodeId>) -> Option<str> {
+    if id is .Some(node) {
+        return yaml.Doc.as_str(doc, node)
+    }
+    .None
+}
+
+priv fn nested_child(doc: yaml.Doc, parent: yaml.NodeId, key: str) -> Option<yaml.NodeId> {
+    yaml.Doc.get(doc, parent, key)
+}
+
+priv fn read_section(doc: yaml.Doc, storage: yaml.NodeId, section: str) -> (str, str) {
+    let kind = ""
+    let path = ""
+    let child = nested_child(doc, storage, section)
+    if child is .Some(node) {
+        if nested_child(doc, node, "type") is .Some(t) {
+            if yaml.Doc.as_str(doc, t) is .Some(v) { kind = v }
+        }
+        if nested_child(doc, node, "local") is .Some(local) {
+            if nested_child(doc, local, "type") is .Some(t) {
+                if yaml.Doc.as_str(doc, t) is .Some(v) { kind = v }
+            }
+            if nested_child(doc, local, "path") is .Some(p) {
+                if yaml.Doc.as_str(doc, p) is .Some(v) { path = v }
+            }
+        }
+        if nested_child(doc, node, "path") is .Some(p) {
+            if yaml.Doc.as_str(doc, p) is .Some(v) { path = v }
+        }
+    }
+    (kind, path)
+}
+
+pub fn parse_text(text: str) -> Config fails { ConfigError } {
+    let doc = yaml.parse(text) catch { _ => fail ConfigError.InvalidYaml }
+    let cfg = defaults()
+    let root = yaml.Doc.root_id(doc) ?? return cfg
+    let storage_opt = yaml.Doc.get(doc, root, "storage")
+    if storage_opt is .Some(storage) {
+        let (p_kind, p_path) = read_section(doc, storage, "primary")
+        if p_kind.len() > 0u64 { cfg.primary_type = p_kind }
+        if p_path.len() > 0u64 { cfg.primary_path = p_path }
+        let (b_kind, b_path) = read_section(doc, storage, "backup")
+        if b_kind.len() > 0u64 { cfg.backup_type = b_kind }
+        if b_path.len() > 0u64 { cfg.backup_path = b_path }
+        if scalar_string(doc, yaml.Doc.get(doc, storage, "type")) is .Some(v) {
+            cfg.legacy_type = v
+        }
+        if scalar_string(doc, yaml.Doc.get(doc, storage, "path")) is .Some(v) {
+            cfg.legacy_path = v
+        }
+    }
+    cfg
+}
+
+pub fn load(path_option: Option<str>) -> Config needs { std.sys.Fs, std.sys.Env } fails { ConfigError } {
+    let explicit = path_option is .Some(_)
+    let raw_path = path_option ?? default_config_path()
+    let path = expand_tilde(raw_path)
+    let present = std.sys.Fs.exists(path) catch { _ => fail ConfigError.IoError }
+    if !present {
+        if explicit { fail ConfigError.ExplicitFileMissing }
+        return defaults()
+    }
+    let text = std.sys.Fs.read_text(path) catch { _ => fail ConfigError.IoError }
+    parse_text(text)?
+}
+
+pub fn effective_primary(cfg: Config) -> (str, str) needs { std.sys.Env } {
+    let kind = cfg.primary_type.clone()
+    let path = cfg.primary_path.clone()
+    if cfg.legacy_path.len() > 0u64 {
+        if cfg.legacy_type.len() > 0u64 { kind = cfg.legacy_type.clone() }
+        path = cfg.legacy_path.clone()
+    }
+    (kind, expand_tilde(path))
+}
+
+pub fn effective_backup(cfg: Config) -> (str, str) needs { std.sys.Env } {
+    (cfg.backup_type.clone(), expand_tilde(cfg.backup_path.clone()))
+}
+
+pub fn validate_local_only(cfg: Config) -> Result<(), ConfigError> needs { std.sys.Env } {
+    let (kind, _) = effective_primary(cfg)
+    if kind != "sqlite" {
+        return .Err(ConfigError.InvalidType)
+    }
+    let backup_kind = cfg.backup_type.clone()
+    if backup_kind.len() > 0u64 && backup_kind != "sqlite" {
+        return .Err(ConfigError.InvalidType)
+    }
+    .Ok(())
+}

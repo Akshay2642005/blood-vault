@@ -1,0 +1,10 @@
+Package {
+    name: "vault.config"
+    version: "0.1.0"
+    src: "src"
+    deps: [
+        Dep { name: "yaml", source: .Blood, caps: [] },
+    ]
+    caps: [.Fs, .Env]
+    test_caps: [.Fs, .Env]
+}

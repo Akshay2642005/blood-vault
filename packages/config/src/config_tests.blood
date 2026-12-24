@@ -1,0 +1,101 @@
+priv fn env_with(move key: str, move value: str) -> std.sys.EnvMap {
+    let pairs: [(str, str)] = [(key, value)]
+    std.sys.EnvMap.from(pairs) catch { _ => std.sys.EnvMap.empty() }
+}
+
+test "config defaults and paths" {
+    provide { std.sys.MemFs(), std.sys.Env.Fixed(env_with("HOME", "/home/tester")) } {
+        let cfg = vault.config.defaults()
+        std.test.assert_eq("primary type", "sqlite", cfg.primary_type)
+        std.test.assert_eq("primary path", "~/.local/share/vault/vault.db", cfg.primary_path)
+        std.test.assert_eq("backup type", "sqlite", cfg.backup_type)
+        std.test.assert_eq("backup path", "~/.local/share/vault/vault.backup.db", cfg.backup_path)
+        assert vault.config.default_config_path().ends_with("config.yaml")
+        let (kind, path) = vault.config.effective_primary(cfg)
+        std.test.assert_eq("expanded primary kind", "sqlite", kind)
+        std.test.assert_eq("expanded primary path", "/home/tester/.local/share/vault/vault.db", path)
+        let (backup_kind, backup_path) = vault.config.effective_backup(cfg)
+        std.test.assert_eq("backup kind", "sqlite", backup_kind)
+        std.test.assert_eq("expanded backup path", "/home/tester/.local/share/vault/vault.backup.db", backup_path)
+    }
+}
+
+test "parse nested storage sections and local style" {
+    provide { std.sys.Env.Fixed(env_with("HOME", "/home/tester")) } {
+        let cfg = vault.config.parse_text(r#"
+storage:
+  primary:
+    type: sqlite
+    path: /tmp/primary.db
+  backup:
+    type: sqlite
+    path: /tmp/backup.db
+"#)?
+        std.test.assert_eq("primary path", "/tmp/primary.db", cfg.primary_path)
+        std.test.assert_eq("backup path", "/tmp/backup.db", cfg.backup_path)
+        let cfg_local = vault.config.parse_text(r#"
+storage:
+  primary:
+    local:
+      type: sqlite
+      path: /tmp/local.db
+"#)?
+        std.test.assert_eq("local primary path", "/tmp/local.db", cfg_local.primary_path)
+        assert vault.config.validate_local_only(cfg_local).is_ok()
+    }
+}
+
+test "legacy flat storage overrides primary" {
+    provide { std.sys.Env.Fixed(env_with("HOME", "/home/tester")) } {
+        let cfg = vault.config.parse_text(r#"
+storage:
+  type: sqlite
+  path: /legacy/vault.db
+  primary:
+    path: /ignored.db
+"#)?
+        std.test.assert_eq("legacy path", "/legacy/vault.db", cfg.legacy_path)
+        let (kind, path) = vault.config.effective_primary(cfg)
+        std.test.assert_eq("legacy kind", "sqlite", kind)
+        std.test.assert_eq("legacy wins", "/legacy/vault.db", path)
+    }
+}
+
+test "invalid yaml and non sqlite types fail clearly" {
+    provide { std.sys.Env.Fixed(env_with("HOME", "/home/tester")) } {
+        let invalid_cfg = vault.config.parse_text("storage: [unterminated") catch {
+            e => {
+                assert e == vault.config.ConfigError.InvalidYaml
+                vault.config.defaults()
+            },
+        }
+        std.test.assert_eq("invalid yaml fallback", "~/.local/share/vault/vault.db", invalid_cfg.primary_path)
+        let cfg = vault.config.parse_text(r#"
+storage:
+  primary:
+    type: postgres
+    path: host=db
+"#)?
+        assert vault.config.validate_local_only(cfg).is_err()
+        let backup_only = vault.config.parse_text(r#"
+storage:
+  backup:
+    type: none
+"#)?
+        assert vault.config.validate_local_only(backup_only).is_err()
+    }
+}
+
+test "load missing default returns defaults and explicit missing fails" {
+    provide { std.sys.MemFs(), std.sys.Env.Fixed(env_with("HOME", "/home/tester")) } {
+        let cfg = vault.config.load(.None)?
+        std.test.assert_eq("missing default path", "~/.local/share/vault/vault.db", cfg.primary_path)
+        let fallback_cfg = vault.config.load(.Some("/definitely/missing/config.yaml")) catch {
+            e => {
+                assert e == vault.config.ConfigError.ExplicitFileMissing
+                vault.config.defaults()
+            },
+        }
+        std.test.assert_eq("explicit missing fallback", "~/.local/share/vault/vault.db", fallback_cfg.primary_path)
+    }
+}
