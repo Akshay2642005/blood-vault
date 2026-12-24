@@ -1,0 +1,1402 @@
+namespace vault.cli
+
+pub enum CliError {
+    Usage,
+    Runtime,
+}
+
+pub struct Globals {
+    pub config_path: Option<str>,
+    pub verbose: bool,
+    pub color_mode: Option<str>,
+    pub no_color: bool,
+    pub help: bool,
+    pub version: bool,
+}
+
+pub struct Parsed {
+    pub pos: Vec<str>,
+    pub opts: Vec<(str, str)>,
+    pub trailing: Vec<str>,
+}
+
+@derive(std.Eq, std.Show)
+pub struct ImportSecret {
+    pub key: str,
+    pub value: str,
+    pub secret_type: str,
+    pub tags: Vec<str>,
+    pub metadata: Vec<(str, str)>,
+}
+
+priv fn err_usage<T>(msg: str) -> T needs { std.sys.Stdio } fails { CliError } {
+    std.sys.Stdio.eprintln("vault: ${msg}")
+    fail CliError.Usage
+}
+
+priv fn err_runtime<T>(msg: str) -> T needs { std.sys.Stdio } fails { CliError } {
+    std.sys.Stdio.eprintln("vault: ${msg}")
+    fail CliError.Runtime
+}
+
+priv fn print_out(text: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(text) catch { _ => () }
+}
+
+pub fn prescan_config(args: Vec<str>) -> Option<str> {
+    let i = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--" { return .None }
+        if a == "--config" {
+            if i + 1u64 < args.len() { return .Some(args[i + 1u64].clone()) }
+            return .None
+        }
+        if a.starts_with("--config=") {
+            return .Some(a[9u64..].clone())
+        }
+        i += 1u64
+    }
+    .None
+}
+
+pub fn early_exit(args: Vec<str>) -> Option<u8> needs { std.sys.Stdio, std.sys.Env } {
+    if args.len() == 0u64 {
+        std.sys.Stdio.eprintln(vault.ui.render_help())
+        return .Some(2u8)
+    }
+    let i = 0u64
+    while i < args.len() {
+        let a = args[i]
+        if a == "--" { break }
+        if a == "--version" || a == "-V" {
+            print_out("0.1.0\n")
+            return .Some(0u8)
+        }
+        if a == "--help" || a == "-h" {
+            print_out(vault.ui.render_help())
+            return .Some(0u8)
+        }
+        i += 1u64
+    }
+    let first = args[0u64]
+    if first == "help" {
+        print_out(vault.ui.render_help())
+        return .Some(0u8)
+    }
+    if first == "completion" {
+        if args.len() < 2u64 {
+            std.sys.Stdio.eprintln("vault: completion requires a shell: bash, zsh, fish, or powershell")
+            return .Some(2u8)
+        }
+        let shell = args[1u64]
+        let script = completion_script(shell)
+        if script is .None {
+            std.sys.Stdio.eprintln("vault: unsupported shell: ${shell}")
+            return .Some(2u8)
+        }
+        print_out(script ?? "".clone())
+        return .Some(0u8)
+    }
+    .None
+}
+
+pub fn completion_script(shell: str) -> Option<str> {
+    if shell == "bash" {
+        return .Some(r#"# vault bash completion
+_vault_complete() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local commands="init set get list delete project version rotate import export run search show diff backup restore completion help"
+    COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
+}
+complete -F _vault_complete vault
+"#)
+    }
+    if shell == "zsh" {
+        return .Some(r#"#compdef vault
+_vault() {
+    _values 'vault command' init set get list delete project version rotate import export run search show diff backup restore completion help
+}
+compdef _vault vault
+"#)
+    }
+    if shell == "fish" {
+        return .Some("complete -c vault -f -a 'init set get list delete project version rotate import export run search show diff backup restore completion help'\n")
+    }
+    if shell == "powershell" {
+        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
+    }
+    .None
+}
+
+pub fn dispatch(
+    args: Vec<str>,
+    config: vault.config.Config,
+) -> u8 needs {
+    sql.Db,
+    std.sys.Fs,
+    std.sys.Env,
+    std.sys.Stdio,
+    vault.auth.PasswordPrompt,
+    std.sys.Clock,
+    std.sys.Random,
+    std.sys.Process,
+    sql.sqlite.Sqlite,
+} {
+    try {
+        run_dispatch(args, config)?
+    } catch {
+        vault.cli.CliError.Usage => 2u8,
+        vault.cli.CliError.Runtime => 1u8,
+    }
+}
+
+priv fn split_globals(args: Vec<str>) -> (Vec<str>, Globals) needs { std.sys.Stdio } fails { CliError } {
+    let rest: Vec<str> = []
+    let g = Globals {
+        config_path: .None,
+        verbose: false,
+        color_mode: .None,
+        no_color: false,
+        help: false,
+        version: false,
+    }
+    let i = 0u64
+    let after_dd = false
+    while i < args.len() {
+        let a = args[i]
+        if after_dd {
+            rest.push(a.clone())
+            i += 1u64
+            continue
+        }
+        if a == "--" {
+            after_dd = true
+            rest.push(a.clone())
+            i += 1u64
+            continue
+        }
+        if a == "--verbose" || a == "-v" {
+            g.verbose = true
+            i += 1u64
+            continue
+        }
+        if a == "--no-color" {
+            g.no_color = true
+            i += 1u64
+            continue
+        }
+        if a == "--help" || a == "-h" {
+            g.help = true
+            i += 1u64
+            continue
+        }
+        if a == "--version" || a == "-V" {
+            g.version = true
+            i += 1u64
+            continue
+        }
+        if a == "--config" {
+            if i + 1u64 >= args.len() { err_usage<()>("option requires a value: --config")? }
+            g.config_path = .Some(args[i + 1u64].clone())
+            i += 2u64
+            continue
+        }
+        if a.starts_with("--config=") {
+            g.config_path = .Some(a[9u64..].clone())
+            i += 1u64
+            continue
+        }
+        if a == "--color" {
+            if i + 1u64 >= args.len() { err_usage<()>("option requires a value: --color")? }
+            let mode = args[i + 1u64].clone()
+            if mode != "auto" && mode != "always" && mode != "never" {
+                err_usage<()>("invalid color mode: ${mode} (use auto, always, or never)")?
+            }
+            g.color_mode = .Some(mode)
+            i += 2u64
+            continue
+        }
+        if a.starts_with("--color=") {
+            let mode = a[8u64..].clone()
+            if mode != "auto" && mode != "always" && mode != "never" {
+                err_usage<()>("invalid color mode: ${mode} (use auto, always, or never)")?
+            }
+            g.color_mode = .Some(mode)
+            i += 1u64
+            continue
+        }
+        rest.push(a.clone())
+        i += 1u64
+    }
+    (rest, g)
+}
+
+priv fn color_enabled(g: Globals) -> bool needs { std.sys.Env, std.sys.Stdio } {
+    if g.no_color { return false }
+    if g.color_mode is .Some(mode) {
+        if mode == "never" { return false }
+        if mode == "always" { return true }
+    }
+    if std.sys.Env.var("NO_COLOR") is .Some(_) { return false }
+    std.sys.Stdio.is_tty(1)
+}
+
+priv fn current_actor() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("USER") is .Some(user) { return user }
+    if std.sys.Env.var("USERNAME") is .Some(user) { return user }
+    "local".clone()
+}
+
+priv fn bool_spec(move name: str) -> (str, bool) { (name, false) }
+priv fn value_spec(move name: str) -> (str, bool) { (name, true) }
+
+priv fn spec_takes_value(specs: Vec<(str, bool)>, name: str) -> Option<bool> {
+    for spec in specs {
+        if spec.0 == name { return .Some(spec.1) }
+    }
+    .None
+}
+
+priv fn short_name(short: str) -> Option<str> {
+    if short == "-o" { return .Some("--output") }
+    if short == "-p" { return .Some("--project") }
+    if short == "-v" { return .Some("--verbose") }
+    .None
+}
+
+priv fn find_eq(text: str) -> Option<u64> {
+    let at = text.find("=") catch { _ => 0u64 }
+    if at == 0u64 {
+        .None
+    } else {
+        .Some(at)
+    }
+}
+
+priv fn parse_command(tokens: Vec<str>, specs: Vec<(str, bool)>) -> Parsed needs { std.sys.Stdio } fails { CliError } {
+    let out = Parsed { pos: [], opts: [], trailing: [] }
+    let i = 0u64
+    let after_dd = false
+    while i < tokens.len() {
+        let tok = tokens[i]
+        if after_dd {
+            out.trailing.push(tok.clone())
+            i += 1u64
+            continue
+        }
+        if tok == "--" {
+            after_dd = true
+            i += 1u64
+            continue
+        }
+        if tok.starts_with("--") {
+            let name = tok.clone()
+            let inline: Option<str> = .None
+            let eq = find_eq(tok)
+            if eq is .Some(at) {
+                name = tok[0u64..at].clone()
+                inline = .Some(tok[at + 1u64..].clone())
+            }
+            let takes = spec_takes_value(specs, name.clone())
+            if takes is .None { err_usage<()>("unknown option: ${name}")? }
+            if takes is .Some(true) {
+                let val = if inline is .Some(v) {
+                    v
+                } else {
+                    if i + 1u64 >= tokens.len() { err_usage<()>("option requires a value: ${name}")? }
+                    i += 1u64
+                    tokens[i].clone()
+                }
+                out.opts.push((name.clone(), val))
+            } else {
+                let val = if inline is .Some(v) {
+                    if v == "true" { "true".clone() }
+                    else if v == "false" { "false".clone() }
+                    else { err_usage<str>("invalid boolean value for ${name}: ${v}")? }
+                } else {
+                    "true".clone()
+                }
+                out.opts.push((name.clone(), val))
+            }
+            i += 1u64
+            continue
+        }
+        if tok.starts_with("-") && tok.len() > 1u64 {
+            let mapped = short_name(tok.clone())
+            if mapped is .None { err_usage<()>("unknown option: ${tok}")? }
+            let long = mapped ?? "--output".clone()
+            let takes = spec_takes_value(specs, long.clone())
+            if takes is .None { err_usage<()>("unknown option: ${tok}")? }
+            if takes is .Some(true) {
+                if i + 1u64 >= tokens.len() { err_usage<()>("option requires a value: ${tok}")? }
+                i += 1u64
+                out.opts.push((long.clone(), tokens[i].clone()))
+            } else {
+                out.opts.push((long.clone(), "true".clone()))
+            }
+            i += 1u64
+            continue
+        }
+        out.pos.push(tok.clone())
+        i += 1u64
+    }
+    out
+}
+
+priv fn has_flag(p: Parsed, name: str) -> bool {
+    for pair in p.opts {
+        if pair.0 == name { return pair.1 == "true" }
+    }
+    false
+}
+
+priv fn opt_one(p: Parsed, name: str) -> Option<str> {
+    let result: Option<str> = .None
+    for pair in p.opts {
+        if pair.0 == name { result = .Some(pair.1.clone()) }
+    }
+    result
+}
+
+priv fn opt_values(p: Parsed, name: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for pair in p.opts {
+        if pair.0 == name { out.push(pair.1.clone()) }
+    }
+    out
+}
+
+priv fn parse_tags(p: Parsed) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in opt_values(p, "--tags") {
+        for part in raw.split(",") {
+            let trimmed = part.trim()
+            if trimmed.len() > 0u64 { out.push(trimmed.clone()) }
+        }
+    }
+    out
+}
+
+priv fn split_path(path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in path.split("/") {
+        out.push(part.clone())
+    }
+    out
+}
+
+priv fn run_dispatch(
+    args: Vec<str>,
+    config: vault.config.Config,
+) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let (tokens, globals) = split_globals(args)?
+    if globals.help {
+        print_out(vault.ui.render_help())
+        return 0u8
+    }
+    if globals.version {
+        print_out("0.1.0\n")
+        return 0u8
+    }
+    if tokens.len() == 0u64 {
+        err_usage<()>("no command given; run `vault help`")?
+    }
+    let raw_cmd = tokens[0u64]
+    let rest: Vec<str> = []
+    let i = 1u64
+    while i < tokens.len() {
+        rest.push(tokens[i].clone())
+        i += 1u64
+    }
+    if raw_cmd == "init" { return handle_init(rest, globals)? }
+    if raw_cmd == "set" { return handle_set(rest, globals, config)? }
+    if raw_cmd == "get" { return handle_get(rest, globals, config)? }
+    if raw_cmd == "list" || raw_cmd == "ls" { return handle_list(rest, globals, config)? }
+    if raw_cmd == "delete" || raw_cmd == "rm" { return handle_delete(rest, globals, config)? }
+    if raw_cmd == "project" || raw_cmd == "pr" { return handle_project(rest, globals, config)? }
+    if raw_cmd == "version" { return handle_version(rest, globals, config)? }
+    if raw_cmd == "rotate" { return handle_rotate(rest, globals, config)? }
+    if raw_cmd == "import" { return handle_import(rest, globals, config)? }
+    if raw_cmd == "export" { return handle_export(rest, globals, config)? }
+    if raw_cmd == "search" || raw_cmd == "find" { return handle_search(rest, globals, config)? }
+    if raw_cmd == "show" { return handle_show(rest, globals, config)? }
+    if raw_cmd == "diff" { return handle_diff(rest, globals, config)? }
+    if raw_cmd == "backup" { return handle_backup(rest, globals, config)? }
+    if raw_cmd == "restore" { return handle_restore(rest, globals, config)? }
+    if raw_cmd == "run" { return handle_run(rest, globals, config)? }
+    if raw_cmd == "completion" {
+        if rest.len() < 1u64 { err_usage<()>("completion requires a shell")? }
+        let script = completion_script(rest[0u64])
+        if script is .None { err_usage<()>("unsupported shell: ${rest[0u64]}")? }
+        print_out(script ?? "".clone())
+        return 0u8
+    }
+    if raw_cmd == "help" {
+        print_out(vault.ui.render_help())
+        return 0u8
+    }
+    err_usage<u8>("unknown command `${raw_cmd}`; run `vault help`")?
+}
+
+priv fn unlock_prompt() -> vault.store.Session needs {
+    sql.Db, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random,
+} fails { CliError } {
+    let password = vault.auth.ask_password("Enter master password: ") catch {
+        _ => err_runtime<str>("failed to read password")?,
+    }
+    vault.store.unlock(password) catch {
+        vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
+        _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
+    }
+}
+
+priv fn find_project_or_fail(name: str) -> vault.domain.Project needs {
+    sql.Db, std.sys.Stdio,
+} fails { CliError } {
+    vault.store.find_project_by_name(name) catch {
+        _ => err_runtime<Option<vault.domain.Project>>("failed to load project")?,
+    } ?? err_runtime<vault.domain.Project>("project not found: ${name}")?
+}
+
+priv fn env_exists(project_id: str, env: str) -> bool needs { sql.Db, std.sys.Stdio } fails { CliError } {
+    let env = vault.store.get_environment(project_id, env) catch {
+        _ => err_runtime<Option<vault.domain.Environment>>("failed to load environment")?,
+    }
+    env is .Some(_)
+}
+
+priv fn parse_u64_strict(text: str, label: str) -> u64 needs { std.sys.Stdio } fails { CliError } {
+    if text.len() == 0u64 { err_usage<()>("${label} must be a positive integer")? }
+    let bytes = std.bytes.of_str(text)
+    for b in bytes {
+        if b < 48u8 || b > 57u8 { err_usage<()>("${label} must be a positive integer")? }
+    }
+    let value = parse_u64_opt(text.clone()) ?? err_usage<u64>("${label} must be a positive integer")?
+    if value == 0u64 { err_usage<()>("${label} must be a positive integer")? }
+    value
+}
+
+priv fn parse_u64_opt(text: str) -> Option<u64> {
+    let bytes = std.bytes.of_str(text)
+    if bytes.len() == 0u64 { return .None }
+    let acc = 0u64
+    for b in bytes {
+        if b < 48u8 || b > 57u8 { return .None }
+        acc = acc * 10u64 + (b - 48u8).to_u64()
+    }
+    .Some(acc)
+}
+
+priv fn parse_duration_ns(spec: str) -> Option<i64> {
+    if spec.len() < 2u64 { return .None }
+    let unit = spec[spec.len() - 1u64..]
+    let num_text = spec[0u64..spec.len() - 1u64]
+    let n = (parse_u64_opt(num_text.clone()) ?? return .None).to_i64()
+    if n <= 0i64 { return .None }
+    if unit == "d" { return .Some(n * 86400i64 * 1000000000i64) }
+    if unit == "h" { return .Some(n * 3600i64 * 1000000000i64) }
+    if unit == "m" { return .Some(n * 60i64 * 1000000000i64) }
+    if unit == "s" { return .Some(n * 1000000000i64) }
+    .None
+}
+
+priv fn timestamp_after(spec: str, label: str) -> str needs { std.sys.Stdio, std.sys.Clock } fails { CliError } {
+    let ns = parse_duration_ns(spec.clone())
+    if ns is .None { err_usage<()>("invalid ${label}: ${spec}")? }
+    let duration = std.time.nanos(0u64)
+    let dur = std.time.Duration { ns: ns ?? 0i64 }
+    let target = std.time.add(std.sys.Clock.wall(), dur) catch { _ => err_usage<std.time.Timestamp>("invalid ${label}: ${spec}")? }
+    std.time.format_rfc3339(target)
+}
+
+priv fn handle_init(rest: Vec<str>, globals: Globals) -> u8 needs { std.sys.Env,
+    sql.Db, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault init")? }
+    let already = vault.store.is_initialized() catch { _ => err_runtime<bool>("failed to inspect vault")? }
+    if already { err_runtime<()>("vault is already initialized")? }
+    let password = vault.auth.ask_new_password("Enter master password: ", "Confirm password: ") catch {
+        _ => err_runtime<str>("failed to read password")?,
+    }
+    let session = vault.store.create_vault(password) catch {
+        vault.store.StoreError.AlreadyInitialized => err_runtime<vault.store.Session>("vault is already initialized")?,
+        _ => err_runtime<vault.store.Session>("failed to initialize vault")?,
+    }
+    print_out(vault.ui.render_success("Vault initialized successfully", color_enabled(globals)))
+    print_out("\n")
+    if session.key.len() == 0u64 { err_runtime<()>("failed to initialize vault")? }
+    0u8
+}
+
+priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [
+        value_spec("--type"), value_spec("--tags"),
+        value_spec("--expires-in"), value_spec("--rotate-after"),
+    ])?
+    if p.trailing.len() > 0u64 { err_usage<()>("usage: vault set <project>/<environment>/<key> [value] [options]")? }
+    if p.pos.len() < 1u64 || p.pos.len() > 2u64 {
+        err_usage<()>("usage: vault set <project>/<environment>/<key> [value] [options]")?
+    }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    if vault.domain.validate_secret_key(secret_key.clone()) is .Err(_) { err_usage<()>("invalid secret key")? }
+    let value = if p.pos.len() == 2u64 {
+        p.pos[1u64].clone()
+    } else {
+        vault.auth.ask_password("Enter secret value: ") catch { _ => err_runtime<str>("failed to read secret value")? }
+    }
+    if value.len() == 0u64 { err_runtime<()>("secret value cannot be empty")? }
+    let stype = opt_one(p, "--type") ?? "generic".clone()
+    if !vault.domain.valid_secret_type(stype.clone()) { err_usage<()>("invalid secret type: ${stype}")? }
+    let tags = parse_tags(p)
+    let expires_at: Option<str> = if opt_one(p, "--expires-in") is .Some(spec) {
+        .Some(timestamp_after(spec.clone(), "expires-in")?)
+    } else { .None }
+    let rotate_at: Option<str> = if opt_one(p, "--rotate-after") is .Some(spec) {
+        .Some(timestamp_after(spec.clone(), "rotate-after")?)
+    } else { .None }
+    let session = unlock_prompt()?
+    let found_project = vault.store.find_project_by_name(project_name.clone()) catch { _ => err_runtime<Option<vault.domain.Project>>("failed to load project")? }
+    let project = if found_project is .Some(pr) {
+        pr
+    } else {
+        let actor = current_actor()
+        vault.store.create_project(project_name.clone(), "", actor) catch { _ => err_runtime<vault.domain.Project>("failed to create project")? }
+    }
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let existing = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session.clone()) catch {
+        _ => err_runtime<Option<vault.domain.Secret>>("failed to load secret")?,
+    }
+    let actor = current_actor()
+    if existing is .Some(_) {
+        let _ = vault.store.update_secret(
+            project.id.clone(), env_name.clone(), secret_key.clone(), value,
+            .Some(stype), .Some(tags), .None, expires_at, rotate_at, actor, session,
+        ) catch { _ => err_runtime<vault.domain.Secret>("failed to update secret")? }
+        print_out("✓ Secret updated: ${project_name}/${env_name}/${secret_key}\n")
+    } else {
+        let _ = vault.store.create_secret(
+            project.id.clone(), env_name.clone(), secret_key.clone(), value,
+            stype, tags, [], expires_at, rotate_at, actor, session,
+        ) catch { _ => err_runtime<vault.domain.Secret>("failed to create secret")? }
+        print_out("✓ Secret created: ${project_name}/${env_name}/${secret_key}\n")
+    }
+    0u8
+}
+
+priv fn handle_get(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [bool_spec("--show"), bool_spec("--json")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault get <project>/<environment>/<key> [--show] [--json]")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    let show = has_flag(p.clone(), "--show")
+    let as_json = has_flag(p, "--json")
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let secret_opt = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session) catch {
+        _ => err_runtime<Option<vault.domain.Secret>>("failed to read secret")?,
+    }
+    if secret_opt is .None { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
+    let secret = secret_opt ?? vault.domain.Secret {}
+    if as_json {
+        let shown_value = if show { secret.value.clone() } else { "**********".clone() }
+        let line = "{\"key\":\"${vault.store.json_escape(secret.key.clone())}\",\"value\":\"${vault.store.json_escape(shown_value)}\",\"type\":\"${vault.store.json_escape(secret.secret_type.clone())}\",\"version\":${secret.version}}"
+        print_out(line)
+        print_out("\n")
+    } else {
+        let color = color_enabled(globals)
+        let tags_text = std.text.join(secret.tags.clone(), ", ")
+        let rendered = vault.ui.render_secret(
+            secret.key.clone(), secret.secret_type.clone(), secret.version,
+            secret.created_at.clone(), secret.updated_at.clone(), secret.tags.clone(),
+            secret.value.clone(), show, color,
+        )
+        print_out(rendered)
+        print_out("\n")
+    }
+    0u8
+}
+
+priv fn handle_list(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault list [project[/environment]]")? }
+    let color = color_enabled(globals)
+    if p.pos.len() == 0u64 {
+        let session = unlock_prompt()?
+        let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
+        if projects.len() == 0u64 { print_out("No projects found.\n"); return 0u8 }
+        let rows: Vec<(str, str, u64)> = []
+        for project in projects {
+            rows.push((project.name.clone(), project.description.clone(), project.environments.len()))
+        }
+        print_out(vault.ui.render_project_list(rows, color))
+        print_out("\n")
+        return 0u8
+    }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() > 2u64 { err_usage<()>("usage: vault list [project[/environment]]")? }
+    let _ = unlock_prompt()?
+    if parts.len() == 1u64 {
+        let project = find_project_or_fail(parts[0u64].clone())?
+        let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
+        let envs = vault.store.list_environments(project.id.clone()) catch { _ => err_runtime<Vec<vault.domain.Environment>>("failed to list environments")? }
+        if envs.len() == 0u64 { print_out("No environments found.\n"); return 0u8 }
+        let rows: Vec<(str, str, bool)> = []
+        for env in envs {
+            rows.push((env.name.clone(), env.env_type.clone(), env.protected))
+        }
+        print_out(vault.ui.render_environment_list(rows, color))
+        print_out("\n")
+        return 0u8
+    }
+    let project = find_project_or_fail(parts[0u64].clone())?
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${parts[0u64]}'")?
+    }
+    let secrets = vault.store.list_secrets_metadata(project.id.clone(), env_name.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("failed to list secrets")? }
+    if secrets.len() == 0u64 { print_out("No secrets found.\n"); return 0u8 }
+    let rows: Vec<(str, str, u64, str)> = []
+    for secret in secrets {
+        rows.push((secret.key.clone(), secret.secret_type.clone(), secret.version, std.text.join(secret.tags.clone(), ",")))
+    }
+    print_out(vault.ui.render_secret_list(rows, color))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_delete(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault delete <project>/<environment>/<key>")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    let _ = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    let removed = vault.store.delete_secret(project.id.clone(), env_name.clone(), secret_key.clone()) catch { _ => err_runtime<bool>("failed to delete secret")? }
+    if !removed { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
+    print_out("✓ Secret deleted: ${project_name}/${env_name}/${secret_key}\n")
+    0u8
+}
+
+priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    if rest.len() == 0u64 { err_usage<()>("usage: vault project <create|list|delete> ...")? }
+    let sub = rest[0u64]
+    let tail: Vec<str> = []
+    let i = 1u64
+    while i < rest.len() { tail.push(rest[i].clone()); i += 1u64 }
+    if sub == "create" {
+        let p = parse_command(tail, [])?
+        if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault project create <name>")? }
+        let _ = unlock_prompt()?
+        let actor = current_actor()
+        let _ = vault.store.create_project(p.pos[0u64].clone(), "", actor) catch { _ => err_runtime<vault.domain.Project>("failed to create project")? }
+        print_out("✓ Project created: ${p.pos[0u64]}\n")
+        return 0u8
+    }
+    if sub == "list" || sub == "ls" {
+        let p = parse_command(tail, [])?
+        if p.trailing.len() > 0u64 || p.pos.len() != 0u64 { err_usage<()>("usage: vault project list")? }
+        let _ = unlock_prompt()?
+        let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
+        if projects.len() == 0u64 { print_out("No projects found.\n"); return 0u8 }
+        let rows: Vec<(str, str, u64)> = []
+        for project in projects {
+            rows.push((project.name.clone(), project.description.clone(), project.environments.len()))
+        }
+        print_out(vault.ui.render_project_list(rows, color_enabled(globals)))
+        print_out("\n")
+        return 0u8
+    }
+    if sub == "delete" || sub == "rm" {
+        let p = parse_command(tail, [])?
+        if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault project delete <name>")? }
+        let _ = unlock_prompt()?
+        let removed = vault.store.delete_project(p.pos[0u64].clone()) catch { _ => err_runtime<bool>("failed to delete project")? }
+        if !removed { err_runtime<()>("project not found: ${p.pos[0u64]}")? }
+        print_out("✓ Project deleted: ${p.pos[0u64]}\n")
+        return 0u8
+    }
+    err_usage<u8>("unknown project command `${sub}`")?
+}
+
+priv fn handle_version(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.trailing.len() > 0u64 { err_usage<()>("usage: vault version <project>/<environment>/<key>")? }
+    if p.pos.len() == 0u64 { err_usage<()>("usage: vault version <project>/<environment>/<key> (for the binary version use vault --version)")? }
+    if p.pos.len() != 1u64 { err_usage<()>("usage: vault version <project>/<environment>/<key>")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    let secret_opt = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session.clone()) catch {
+        _ => err_runtime<Option<vault.domain.Secret>>("failed to load secret")?,
+    }
+    if secret_opt is .None { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
+    let secret = secret_opt ?? vault.domain.Secret {}
+    let versions = vault.store.list_secret_versions(secret.id.clone(), session) catch { _ => err_runtime<Vec<vault.domain.SecretVersion>>("failed to list versions")? }
+    if versions.len() == 0u64 { print_out("No versions found.\n"); return 0u8 }
+    let rows: Vec<(u64, str, str, str)> = []
+    for version in versions {
+        rows.push((version.version, version.created_at.clone(), version.created_by.clone(), version.checksum.clone()))
+    }
+    print_out(vault.ui.render_version_history(rows, color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_rotate(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [value_spec("--length"), value_spec("--value"), value_spec("--tags"), value_spec("--type")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault rotate <project>/<environment>/<key> [--length N] [--value V]")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    let length = if opt_one(p.clone(), "--length") is .Some(raw) { parse_u64_strict(raw, "length")? } else { 32u64 }
+    if length > 1024u64 { err_usage<()>("length must be at most 1024")? }
+    let explicit = opt_one(p.clone(), "--value")
+    let stype = opt_one(p.clone(), "--type")
+    let tags = parse_tags(p)
+    if stype is .Some(t) {
+        if !vault.domain.valid_secret_type(t.clone()) { err_usage<()>("invalid secret type: ${t}")? }
+    }
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let actor = current_actor()
+    let act_tags: Option<Vec<str>> = if tags.len() > 0u64 { .Some(tags) } else { .None }
+    let rotated = vault.store.rotate_secret(project.id.clone(), env_name.clone(), secret_key.clone(), explicit, length, stype, act_tags, actor, session) catch {
+        _ => err_runtime<vault.domain.Secret>("failed to rotate secret")?,
+    }
+    print_out("✓ Secret rotated: ${project_name}/${env_name}/${secret_key} (version ${rotated.version})\n")
+    0u8
+}
+
+priv fn detect_format(path: str) -> Option<str> {
+    if path.ends_with(".env") { return .Some("env") }
+    if path.ends_with(".json") { return .Some("json") }
+    if path.ends_with(".yaml") || path.ends_with(".yml") { return .Some("yaml") }
+    .None
+}
+
+priv fn format_valid(fmt: str) -> bool {
+    fmt == "env" || fmt == "json" || fmt == "yaml"
+}
+
+priv fn parse_env_import(text: str) -> Vec<ImportSecret> {
+    let out: Vec<ImportSecret> = []
+    for raw_line in text.split("\n") {
+        let line = raw_line.trim()
+        if line.len() == 0u64 || line.starts_with("#") { continue }
+        let at = find_eq(line)
+        if at is .None { continue }
+        let pos = at ?? 0u64
+        let key = line[0u64..pos].trim()
+        let val_raw = line[pos + 1u64..].trim()
+        let val = val_raw.clone()
+        if val.len() >= 2u64 {
+            if (val.starts_with("\"") && val.ends_with("\"")) || (val.starts_with("'") && val.ends_with("'")) {
+                val = val[1u64..val.len() - 1u64].clone()
+            }
+        }
+        if key.len() > 0u64 {
+            out.push(ImportSecret {
+                key: key.clone(), value: val, secret_type: "generic".clone(), tags: [], metadata: [],
+            })
+        }
+    }
+    out
+}
+
+priv fn parse_structured_import(text: str) -> Vec<ImportSecret> needs { std.sys.Stdio } fails { CliError } {
+    let doc = yaml.parse(text) catch { _ => err_runtime<yaml.Doc>("failed to parse structured file")? }
+    let root = match doc.root_id() {
+        .Some(r) => r,
+        .None => { err_runtime<yaml.NodeId>("structured file has no root")? }
+    }
+    let out: Vec<ImportSecret> = []
+    if doc.kind(root) != yaml.NodeKind.Seq { err_runtime<()>("structured file must be an array")? }
+    let count = doc.child_count(root)
+    let i = 0u64
+    while i < count {
+        let item = match doc.at(root, i) {
+            .Some(id) => id,
+            .None => { err_runtime<yaml.NodeId>("invalid item in structured file")? }
+        }
+        let key_node = doc.get(item, "key")
+        let value_node = doc.get(item, "value")
+        if key_node is .None || value_node is .None { err_runtime<()>("structured item needs key and value")? }
+        let key = doc.as_str(key_node ?? item) ?? "".clone()
+        let value = doc.as_str(value_node ?? item) ?? "".clone()
+        let stype = if doc.get(item, "type") is .Some(tn) {
+            doc.as_str(tn) ?? "generic".clone()
+        } else { "generic".clone() }
+        let tags: Vec<str> = []
+        if doc.get(item, "tags") is .Some(tags_node) {
+            let tc = doc.child_count(tags_node)
+            let j = 0u64
+            while j < tc {
+                if doc.at(tags_node, j) is .Some(en) {
+                    if doc.as_str(en) is .Some(t) { tags.push(t.clone()) }
+                }
+                j += 1u64
+            }
+        }
+        out.push(ImportSecret { key: key, value: value, secret_type: stype, tags: tags, metadata: [] })
+        i += 1u64
+    }
+    out
+}
+
+priv fn format_export_env(project_id: str, env_name: str, secrets: Vec<vault.domain.Secret>, mask: bool) -> str {
+    let out = "# Exported from Vault\n# Project: ${project_id}, Environment: ${env_name}\n# Warning: This file contains sensitive information\n\n"
+    for secret in secrets {
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        let shown = if value.contains(" ") { "\"${value}\"".clone() } else { value }
+        out.push("${secret.key}=${shown}\n")
+    }
+    out
+}
+
+priv fn format_export_json(secrets: Vec<vault.domain.Secret>, include_meta: bool, mask: bool) -> str {
+    let out = "[\n"
+    let idx = 0u64
+    for secret in secrets {
+        if idx > 0u64 { out.push(",\n") }
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        out.push("  {\n")
+        out.push("    \"key\": \"${vault.store.json_escape(secret.key.clone())}\",\n")
+        out.push("    \"value\": \"${vault.store.json_escape(value)}\"")
+        if include_meta {
+            out.push(",\n    \"type\": \"${vault.store.json_escape(secret.secret_type.clone())}\"")
+            if secret.tags.len() > 0u64 {
+                out.push(",\n    \"tags\": [")
+                let ti = 0u64
+                for tag in secret.tags {
+                    if ti > 0u64 { out.push(", ") }
+                    out.push("\"${vault.store.json_escape(tag.clone())}\"")
+                    ti += 1u64
+                }
+                out.push("]")
+            }
+            if secret.metadata.len() > 0u64 {
+                out.push(",\n    \"metadata\": {")
+                let mi = 0u64
+                for pair in secret.metadata {
+                    if mi > 0u64 { out.push(", ") }
+                    out.push("\"${vault.store.json_escape(pair.0.clone())}\": \"${vault.store.json_escape(pair.1.clone())}\"")
+                    mi += 1u64
+                }
+                out.push("}")
+            }
+        }
+        out.push("\n  }")
+        idx += 1u64
+    }
+    out.push("\n]\n")
+    out
+}
+
+priv fn format_export_yaml(secrets: Vec<vault.domain.Secret>, include_meta: bool, mask: bool) -> str {
+    let out = ""
+    for secret in secrets {
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        out.push("- key: ${secret.key}\n  value: ${value}\n")
+        if include_meta {
+            out.push("  type: ${secret.secret_type}\n")
+            if secret.tags.len() > 0u64 {
+                out.push("  tags:\n")
+                for tag in secret.tags {
+                    out.push("    - ${tag}\n")
+                }
+            }
+            if secret.metadata.len() > 0u64 {
+                out.push("  metadata:\n")
+                for pair in secret.metadata {
+                    out.push("    ${pair.0}: ${pair.1}\n")
+                }
+            }
+        }
+    }
+    out
+}
+
+priv fn handle_import(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [value_spec("--format"), bool_spec("--overwrite"), bool_spec("--skip-errors")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 2u64 { err_usage<()>("usage: vault import <project>/<environment> <file> [--format env|json|yaml] [--overwrite] [--skip-errors]")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 2u64 { err_usage<()>("import path must be <project>/<environment>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let file_path = p.pos[1u64].clone()
+    let explicit = opt_one(p.clone(), "--format")
+    let fmt = if explicit is .Some(f) { f } else { detect_format(file_path.clone()) ?? err_usage<str>("cannot detect format from file extension; use --format")? }
+    if !format_valid(fmt.clone()) { err_usage<()>("unsupported format: ${fmt} (use env, json, or yaml)")? }
+    let overwrite = has_flag(p.clone(), "--overwrite")
+    let skip_errors = has_flag(p, "--skip-errors")
+    let text = std.sys.Fs.read_text(file_path.clone()) catch { _ => err_runtime<str>("failed to read file: ${file_path}")? }
+    let items = if fmt == "env" { parse_env_import(text) } else { parse_structured_import(text)? }
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let created = 0u64
+    let updated = 0u64
+    let skipped = 0u64
+    let failed = 0u64
+    let actor = "import".clone()
+    for item in items {
+        if vault.domain.validate_secret_key(item.key.clone()) is .Err(_) {
+            if skip_errors { failed += 1u64; continue }
+            err_runtime<()>("invalid secret key: ${item.key}")?
+        }
+        let existing = vault.store.get_secret(project.id.clone(), env_name.clone(), item.key.clone(), session.clone()) catch {
+            _ => err_runtime<Option<vault.domain.Secret>>("failed to inspect existing secret")?,
+        }
+        if existing is .Some(_) && !overwrite {
+            skipped += 1u64
+            continue
+        }
+        if existing is .Some(_) {
+            let _ = vault.store.update_secret(
+                project.id.clone(), env_name.clone(), item.key.clone(), item.value.clone(),
+                .Some(item.secret_type.clone()), .Some(item.tags.clone()),
+                .Some(item.metadata.clone()), .None, .None, actor.clone(), session.clone(),
+            ) catch {
+                _ => {
+                    if skip_errors { failed += 1u64; continue }
+                    err_runtime<vault.domain.Secret>("failed to update secret: ${item.key}")?
+                }
+            }
+            updated += 1u64
+        } else {
+            let _ = vault.store.create_secret(
+                project.id.clone(), env_name.clone(), item.key.clone(), item.value.clone(),
+                item.secret_type.clone(), item.tags.clone(), item.metadata.clone(),
+                .None, .None, actor.clone(), session.clone(),
+            ) catch {
+                _ => {
+                    if skip_errors { failed += 1u64; continue }
+                    err_runtime<vault.domain.Secret>("failed to create secret: ${item.key}")?
+                }
+            }
+            created += 1u64
+        }
+    }
+    if failed > 0u64 && created + updated == 0u64 {
+        err_runtime<()>("no valid secrets were imported")?
+    }
+    print_out(vault.ui.render_import_summary(created, updated, skipped, color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [value_spec("--output"), value_spec("--format"), bool_spec("--mask"), bool_spec("--include-meta")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault export <project>/<environment> --output <file> [--format env|json|yaml] [--mask] [--include-meta]")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 2u64 { err_usage<()>("export path must be <project>/<environment>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let output = opt_one(p.clone(), "--output") ?? err_usage<str>("export requires --output <file>")?
+    let fmt = opt_one(p.clone(), "--format") ?? detect_format(output.clone()) ?? err_usage<str>("cannot detect format from output extension; use --format")?
+    if !format_valid(fmt.clone()) { err_usage<()>("unsupported format: ${fmt} (use env, json, or yaml)")? }
+    let mask = has_flag(p.clone(), "--mask")
+    let include_meta = has_flag(p.clone(), "--include-meta")
+    if include_meta && fmt == "env" { err_usage<()>("--include-meta is only valid for json and yaml exports")? }
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let meta_list = vault.store.list_secrets_metadata(project.id.clone(), env_name.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("failed to list secrets")? }
+    if meta_list.len() == 0u64 { err_runtime<()>("no secrets found in ${project_name}/${env_name}")? }
+    let full: Vec<vault.domain.Secret> = []
+    for meta in meta_list {
+        let loaded = vault.store.get_secret(project.id.clone(), env_name.clone(), meta.key.clone(), session.clone()) catch { _ => err_runtime<Option<vault.domain.Secret>>("failed to read secret")? }
+        if loaded is .Some(secret) { full.push(secret) }
+    }
+    let content = if fmt == "env" {
+        format_export_env(project.id.clone(), env_name.clone(), full, mask)
+    } else if fmt == "json" {
+        format_export_json(full, include_meta, mask)
+    } else {
+        format_export_yaml(full, include_meta, mask)
+    }
+    let bytes = std.bytes.of_str(content)
+    std.sys.Fs.write_atomic(output.clone(), bytes) catch { _ => err_runtime<()>("failed to write output: ${output}")? }
+    let color = color_enabled(globals)
+    print_out(vault.ui.render_export_note(full.len(), output.clone(), mask, color))
+    print_out("\n")
+    if !mask {
+        std.sys.Stdio.eprintln("vault: warning: file contains unencrypted secrets; protect it and delete it when no longer needed")
+    }
+    0u8
+}
+
+priv fn handle_search(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [bool_spec("--all"), value_spec("--project"), value_spec("--limit")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault search <query> [--project <name>] [--limit N]")? }
+    let all = has_flag(p.clone(), "--all")
+    let project_filter = opt_one(p.clone(), "--project")
+    if all && project_filter is .Some(_) { err_usage<()>("--all and --project cannot be used together")? }
+    let limit = if opt_one(p.clone(), "--limit") is .Some(raw) { parse_u64_strict(raw, "limit")? } else { 50u64 }
+    let query = p.pos[0u64].clone()
+    let _ = unlock_prompt()?
+    let filter_id: Option<str> = if project_filter is .Some(name) {
+        let project = find_project_or_fail(name)?;
+        .Some(project.id.clone())
+    } else { .None }
+    let found = vault.store.search_metadata(query.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("search failed")? }
+    let hits: Vec<(str, str, str, str)> = []
+    for secret in found {
+        if filter_id is .Some(pid) {
+            if secret.project_id != pid { continue }
+        }
+        let pname = vault.store.project_name_for_id(secret.project_id.clone()) catch { _ => secret.project_id.clone() }
+        hits.push((pname, secret.environment.clone(), secret.key.clone(), secret.secret_type.clone()))
+    }
+    hits.sort_by(|a: (str, str, str, str), b: (str, str, str, str)| -> std.Ordering {
+        let c = a.0.cmp(b.0)
+        if c != .Equal { return c }
+        let c2 = a.1.cmp(b.1)
+        if c2 != .Equal { return c2 }
+        a.2.cmp(b.2)
+    })
+    let total = hits.len()
+    let shown: Vec<(str, str, str, str)> = []
+    let idx = 0u64
+    for hit in hits {
+        if idx >= limit { break }
+        shown.push(hit.clone())
+        idx += 1u64
+    }
+    if shown.len() == 0u64 {
+        print_out("No secrets found matching: ${query}\n")
+        return 0u8
+    }
+    print_out(vault.ui.render_search(shown, color_enabled(globals)))
+    print_out("\n")
+    if total > limit { print_out("Showing ${limit} of ${total} matches\n") }
+    0u8
+}
+
+priv fn parse_epoch_seconds(text: str) -> Option<i64> {
+    if text.len() < 19u64 { return .None }
+    let bytes = std.bytes.of_str(text)
+    if bytes.len() < 19u64 { return .None }
+    let year = (bytes[0u64] - 48u8).to_i64() * 1000i64 + (bytes[1u64] - 48u8).to_i64() * 100i64 + (bytes[2u64] - 48u8).to_i64() * 10i64 + (bytes[3u64] - 48u8).to_i64()
+    let month = (bytes[5u64] - 48u8).to_i64() * 10i64 + (bytes[6u64] - 48u8).to_i64()
+    let day = (bytes[8u64] - 48u8).to_i64() * 10i64 + (bytes[9u64] - 48u8).to_i64()
+    let hour = (bytes[11u64] - 48u8).to_i64() * 10i64 + (bytes[12u64] - 48u8).to_i64()
+    let minute = (bytes[14u64] - 48u8).to_i64() * 10i64 + (bytes[15u64] - 48u8).to_i64()
+    let second = (bytes[17u64] - 48u8).to_i64() * 10i64 + (bytes[18u64] - 48u8).to_i64()
+    if month < 1i64 || month > 12i64 || day < 1i64 || day > 31i64 { return .None }
+    let y = year - if month <= 2i64 { 1i64 } else { 0i64 }
+    let era = if y >= 0i64 { y / 400i64 } else { (y - 399i64) / 400i64 }
+    let yoe = y - era * 400i64
+    let mp = month + if month > 2i64 { -3i64 } else { 9i64 }
+    let doy = (153i64 * mp + 2i64) / 5i64 + day - 1i64
+    let doe = yoe * 365i64 + yoe / 4i64 - yoe / 100i64 + doy
+    let days = era * 146097i64 + doe - 719468i64
+    let epoch = days * 86400i64 + hour * 3600i64 + minute * 60i64 + second
+        .Some(epoch)
+}
+
+priv fn handle_show(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault show [project]")? }
+    let _ = unlock_prompt()?
+    let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
+    let selected = projects
+    if p.pos.len() == 1u64 {
+        let name = p.pos[0u64].clone()
+        let filtered: Vec<vault.domain.Project> = []
+        for project in selected {
+            if project.name == name { filtered.push(project.clone()) }
+        }
+        if filtered.len() == 0u64 { err_runtime<()>("project not found: ${name}")? }
+        selected = filtered
+    }
+    let now_s = std.sys.Clock.wall().ns / 1000000000i64
+    let env_count = 0u64
+    let secret_count = 0u64
+    let expiring = 0u64
+    let rotation = 0u64
+    let updated = 0u64
+    for project in selected {
+        env_count += project.environments.len()
+        for env in project.environments {
+            let secrets = vault.store.list_secrets_metadata(project.id.clone(), env.name.clone()) catch { _ => [] }
+            secret_count += secrets.len()
+            for secret in secrets {
+                if secret.expires_at is .Some(ts) {
+                    let parsed = parse_epoch_seconds(ts.clone())
+                    if parsed is .Some(t) {
+                        if t >= now_s && t - now_s <= 7i64 * 86400i64 { expiring += 1u64 }
+                    }
+                }
+                if secret.rotate_at is .Some(ts) {
+                    let parsed = parse_epoch_seconds(ts.clone())
+                    if parsed is .Some(t) && t <= now_s { rotation += 1u64 }
+                }
+                let parsed_u = parse_epoch_seconds(secret.updated_at.clone())
+                if parsed_u is .Some(t) && now_s - t <= 86400i64 && now_s >= t { updated += 1u64 }
+            }
+        }
+    }
+    let rows: Vec<(str, str)> = [
+        ("Projects".clone(), "${selected.len()}"),
+        ("Environments".clone(), "${env_count}"),
+        ("Secrets".clone(), "${secret_count}"),
+        ("Expiring within 7 days".clone(), "${expiring}"),
+        ("Needs rotation".clone(), "${rotation}"),
+        ("Updated in last 24h".clone(), "${updated}"),
+    ]
+    print_out(vault.ui.render_dashboard("Vault overview".clone(), rows, color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_diff(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 2u64 { err_usage<()>("usage: vault diff <project>/<environment> <environment> | vault diff <project>/<env1> <project>/<env2>")? }
+    let left = split_path(p.pos[0u64].clone())
+    let right = split_path(p.pos[1u64].clone())
+    if left.len() != 2u64 { err_usage<()>("diff left path must be <project>/<environment>")? }
+    if right.len() != 1u64 && right.len() != 2u64 { err_usage<()>("diff right path must be <environment> or <project>/<environment>")? }
+    let project_name = left[0u64].clone()
+    if right.len() == 2u64 && right[0u64] != project_name { err_usage<()>("both diff paths must belong to the same project")? }
+    let env_left = vault.domain.normalize_environment(left[1u64].clone())
+    let env_right = vault.domain.normalize_environment(if right.len() == 2u64 { right[1u64].clone() } else { right[0u64].clone() })
+    let _ = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_left.clone())? { err_runtime<()>("environment '${env_left}' not found in project '${project_name}'")? }
+    if !env_exists(project.id.clone(), env_right.clone())? { err_runtime<()>("environment '${env_right}' not found in project '${project_name}'")? }
+    let left_secrets = vault.store.list_secrets_metadata(project.id.clone(), env_left.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("failed to list secrets")? }
+    let right_secrets = vault.store.list_secrets_metadata(project.id.clone(), env_right.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("failed to list secrets")? }
+    let rows: Vec<(str, str, str)> = []
+    for l in left_secrets {
+        let matched: Option<vault.domain.Secret> = .None
+        for r in right_secrets {
+            if r.key == l.key { matched = .Some(r.clone()) }
+        }
+        if matched is .None {
+            rows.push(("-".clone(), l.key.clone(), "only in ${env_left}".clone()))
+        } else {
+            let rr = matched ?? vault.domain.Secret {}
+            if rr.checksum == l.checksum {
+                rows.push(("=".clone(), l.key.clone(), "identical".clone()))
+            } else {
+                rows.push(("~".clone(), l.key.clone(), "changed".clone()))
+            }
+        }
+    }
+    for r in right_secrets {
+        let seen = false
+        for l in left_secrets {
+            if l.key == r.key { seen = true }
+        }
+        if !seen { rows.push(("+".clone(), r.key.clone(), "only in ${env_right}".clone())) }
+    }
+    rows.sort_by(|a: (str, str, str), b: (str, str, str)| -> std.Ordering { a.1.cmp(b.1) })
+    print_out(vault.ui.render_diff(rows, color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_backup(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [value_spec("--output")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 0u64 { err_usage<()>("usage: vault backup [--output <file|directory>]")? }
+    let initialized = vault.store.is_initialized() catch { _ => err_runtime<bool>("failed to inspect vault")? }
+    if !initialized { err_runtime<()>("vault is not initialized; run `vault init`")? }
+    let (_, primary_path) = vault.config.effective_primary(config)
+    let backup_name = vault.sqlite.backup_file_name()
+    let destination = if opt_one(p.clone(), "--output") is .Some(raw) {
+        let expanded = vault.config.expand_tilde(raw.clone())
+        if raw.ends_with("/") || raw.ends_with("\\") {
+            "${expanded}${backup_name}"
+        } else {
+            let is_dir = try { let _ = std.sys.Fs.list(expanded.clone())?; true } catch { _ => false }
+            if is_dir { "${expanded}/${backup_name}" } else { expanded }
+        }
+    } else {
+        let (_, configured) = vault.config.effective_backup(config)
+        if configured.ends_with("/") || configured.ends_with("\\") {
+            "${configured}${backup_name}"
+        } else {
+            configured
+        }
+    }
+    vault.sqlite.backup_to(primary_path, destination.clone()) catch { _ => err_runtime<()>("failed to back up vault")? }
+    let color = color_enabled(globals)
+    print_out(vault.ui.render_backup_result(destination, color))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_restore(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let p = parse_command(rest, [bool_spec("--force")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault restore <file> --force")? }
+    let force = has_flag(p, "--force")
+    let (_, primary_path) = vault.config.effective_primary(config)
+    let backup_path = vault.config.expand_tilde(p.pos[0u64].clone())
+    vault.sqlite.restore_files(primary_path, backup_path.clone(), force) catch {
+        vault.sqlite.VaultFileError.ForceRequired => err_runtime<()>("restore requires --force")?,
+        vault.sqlite.VaultFileError.MissingBackup => err_runtime<()>("backup file not found: ${backup_path}")?,
+        vault.sqlite.VaultFileError.InvalidBackup => err_runtime<()>("not a valid Vault database: ${backup_path}")?,
+        _ => err_runtime<()>("failed to restore vault")?,
+    }
+    print_out(vault.ui.render_restore_result(backup_path, color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_run(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+} fails { CliError } {
+    let before: Vec<str> = []
+    let after: Vec<str> = []
+    let i = 0u64
+    let seen_sep = false
+    while i < rest.len() {
+        let tok = rest[i]
+        if !seen_sep && tok == "--" {
+            seen_sep = true
+            i += 1u64
+            continue
+        }
+        if seen_sep { after.push(tok.clone()) } else { before.push(tok.clone()) }
+        i += 1u64
+    }
+    if !seen_sep || after.len() == 0u64 { err_usage<()>("usage: vault run [--dry-run] <project>/<environment> -- <command> [args...]")? }
+    let p = parse_command(before, [bool_spec("--dry-run")])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault run [--dry-run] <project>/<environment> -- <command> [args...]")? }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 2u64 { err_usage<()>("run path must be <project>/<environment>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let dry_run = has_flag(p.clone(), "--dry-run")
+    let session = unlock_prompt()?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? {
+        err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
+    }
+    let meta_list = vault.store.list_secrets_metadata(project.id.clone(), env_name.clone()) catch { _ => err_runtime<Vec<vault.domain.Secret>>("failed to list secrets")? }
+    if meta_list.len() == 0u64 { err_runtime<()>("no secrets found in ${project_name}/${env_name}")? }
+    let names: Vec<str> = []
+    let pairs: Vec<(str, str)> = []
+    for meta in meta_list {
+        let loaded = vault.store.get_secret(project.id.clone(), env_name.clone(), meta.key.clone(), session.clone()) catch { _ => err_runtime<Option<vault.domain.Secret>>("failed to decrypt secret")? }
+        if loaded is .Some(secret) {
+            names.push(meta.key.clone())
+            pairs.push((meta.key.clone(), secret.value.clone()))
+        }
+    }
+    let command_text = std.text.join(after.clone(), " ")
+    if dry_run {
+        print_out(vault.ui.render_run_dry(names.len(), command_text, names, color_enabled(globals)))
+        print_out("\n")
+        return 0u8
+    }
+    let env_list: Vec<str> = []
+    for kv in std.sys.Env.vars() {
+        let existing = "${kv.0}=${kv.1}".clone()
+        env_list.push(existing)
+    }
+    for pair in pairs {
+        env_list.push("${pair.0}=${pair.1}")
+    }
+    let program = after[0u64].clone()
+    let cmd_args: Vec<str> = []
+    if after.len() > 1u64 {
+        let j = 1u64
+        while j < after.len() { cmd_args.push(after[j].clone()); j += 1u64 }
+    }
+    let direct = if after.len() == 1u64 {
+        let shell_prog = "sh".clone()
+        let shell_args: Vec<str> = ["-c".clone(), after[0u64].clone()]
+        (shell_prog, shell_args)
+    } else {
+        (program, cmd_args)
+    }
+    let cmd = std.sys.command(direct.0.clone())
+    cmd.args = direct.1
+    cmd.env = .Some(env_list)
+    let output = std.sys.Process.run_status(cmd) catch { _ => err_runtime<std.sys.Output>("failed to start command: ${direct.0}")? }
+    if output.stdout.len() > 0u64 { print_out(output.stdout.clone()) }
+    if output.stderr.len() > 0u64 { std.sys.Stdio.eprintln(output.stderr.clone()) }
+    match output.status {
+        .Code { code } => code,
+        .Signal { number } => 128u8 + number,
+        .Unknown => 1u8,
+    }
+}
