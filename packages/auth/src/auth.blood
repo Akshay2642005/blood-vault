@@ -1,0 +1,89 @@
+namespace vault.auth
+
+@derive(std.Eq, std.Show)
+pub enum AuthError {
+    TooShort,
+    MissingUpper,
+    MissingLower,
+    MissingDigit,
+    MissingSpecial,
+    Mismatch,
+    PromptFailed,
+    InvalidUtf8,
+}
+
+pub fn password_error_message(err: AuthError) -> str {
+    match err {
+        .TooShort => "password must be at least 8 characters".clone(),
+        .MissingUpper => "password must contain at least an uppercase letter".clone(),
+        .MissingLower => "password must contain at least a lowercase letter".clone(),
+        .MissingDigit => "password must contain at least a digit".clone(),
+        .MissingSpecial => "password must contain at least a special character".clone(),
+        .Mismatch => "passwords do not match".clone(),
+        .PromptFailed => "failed to read password".clone(),
+        .InvalidUtf8 => "password is not valid UTF-8".clone(),
+    }
+}
+
+priv fn is_upper(b: u8) -> bool { b >= 65u8 && b <= 90u8 }
+priv fn is_lower(b: u8) -> bool { b >= 97u8 && b <= 122u8 }
+priv fn is_digit(b: u8) -> bool { b >= 48u8 && b <= 57u8 }
+
+pub fn validate_password(password: str) -> Result<(), AuthError> {
+    let bytes = std.bytes.of_str(password)
+    if bytes.len() < 8u64 { return .Err(AuthError.TooShort) }
+    let upper = false
+    let lower = false
+    let digit = false
+    let special = false
+    for b in bytes {
+        if is_upper(b) { upper = true }
+        else if is_lower(b) { lower = true }
+        else if is_digit(b) { digit = true }
+        else { special = true }
+    }
+    if !upper { return .Err(AuthError.MissingUpper) }
+    if !lower { return .Err(AuthError.MissingLower) }
+    if !digit { return .Err(AuthError.MissingDigit) }
+    if !special { return .Err(AuthError.MissingSpecial) }
+    .Ok(())
+}
+
+pub fn confirm_password(password: str, confirmation: str) -> Result<(), AuthError> {
+    if password == confirmation { .Ok(()) } else { .Err(AuthError.Mismatch) }
+}
+
+pub service PasswordPrompt default PasswordPrompt.Live {
+    fn prompt(prompt: str) -> str fails { AuthError };
+}
+
+pub layer PasswordPrompt.Live: PasswordPrompt needs { std.sys.Stdio, std.sys.Tty } {
+    fn prompt(prompt: str) -> str fails { AuthError } {
+        let bytes = std.sys.Tty.prompt_no_echo(prompt, 4096u64) catch {
+            _ => fail .PromptFailed,
+        }
+        let text = bytes.into_str() catch {
+            _ => fail .InvalidUtf8,
+        }
+        std.sys.Stdio.write_out("\n") catch { _ => () }
+        text
+    }
+}
+
+pub layer PasswordPrompt.Fixed(move value: str): PasswordPrompt {
+    fn prompt(prompt: str) -> str fails { AuthError } {
+        value.clone()
+    }
+}
+
+pub fn ask_password(prompt: str) -> str needs { PasswordPrompt } fails { AuthError } {
+    PasswordPrompt.prompt(prompt)?
+}
+
+pub fn ask_new_password(prompt: str, confirmation_prompt: str) -> str needs { PasswordPrompt } fails { AuthError } {
+    let first = PasswordPrompt.prompt(prompt)?
+    let second = PasswordPrompt.prompt(confirmation_prompt)?
+    confirm_password(first, second)?
+    validate_password(first)?
+    first
+}

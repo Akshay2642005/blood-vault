@@ -1,0 +1,39 @@
+priv fn expect_ok(res: Result<(), vault.auth.AuthError>) {
+    match res {
+        .Ok(_) => (),
+        .Err(_) => assert false,
+    }
+}
+
+priv fn expect_err(res: Result<(), vault.auth.AuthError>, want: vault.auth.AuthError) {
+    match res {
+        .Err(e) => assert e == want,
+        .Ok(_) => assert false,
+    }
+}
+
+test "password validation accepts strong password" {
+    expect_ok(vault.auth.validate_password("Strong1!"))
+    expect_ok(vault.auth.confirm_password("Strong1!", "Strong1!"))
+}
+
+test "password validation rejects weak passwords" {
+    expect_err(vault.auth.validate_password("short1!"), .TooShort)
+    expect_err(vault.auth.validate_password("alllower1!"), .MissingUpper)
+    expect_err(vault.auth.validate_password("ALLUPPER1!"), .MissingLower)
+    expect_err(vault.auth.validate_password("NoDigits!!"), .MissingDigit)
+    expect_err(vault.auth.validate_password("NoSpecial1"), .MissingSpecial)
+    expect_err(vault.auth.confirm_password("Strong1!", "Other1!!"), .Mismatch)
+}
+
+test "new password asks twice through prompt service" {
+    provide { vault.auth.PasswordPrompt.Fixed("Strong1!") } {
+        let value = vault.auth.ask_new_password("Enter master password: ", "Confirm password: ")?
+        std.test.assert_eq("password", "Strong1!", value)
+    }
+}
+
+test "password error messages are clear" {
+    std.test.assert_eq("too short", "password must be at least 8 characters", vault.auth.password_error_message(.TooShort))
+    std.test.assert_eq("mismatch", "passwords do not match", vault.auth.password_error_message(.Mismatch))
+}
