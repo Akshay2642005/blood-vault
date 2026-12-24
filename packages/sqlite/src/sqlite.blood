@@ -1,0 +1,79 @@
+namespace vault.sqlite
+
+@derive(std.Eq, std.Show)
+pub enum VaultFileError {
+    ForceRequired,
+    InvalidBackup,
+    MissingBackup,
+    MissingPrimary,
+    Io,
+}
+
+pub fn has_sqlite_header(bytes: Vec<u8>) -> bool {
+    if bytes.len() < 16u64 { return false }
+    let magic = std.bytes.of_str("SQLite format 3")
+    let i = 0u64
+    while i < magic.len() {
+        if bytes[i] != magic[i] { return false }
+        i += 1u64
+    }
+    bytes[15u64] == 0u8
+}
+
+pub fn looks_like_vault(bytes: Vec<u8>) -> bool {
+    if !has_sqlite_header(bytes.clone()) { return false }
+    let text = std.bytes.Bytes.from_vec(bytes.clone()).into_str_lossy()
+    text.contains("vault_metadata")
+}
+
+pub fn timestamp_suffix() -> str needs { std.sys.Clock } {
+    let iso = std.time.format_rfc3339(std.sys.Clock.wall())
+    let bytes = std.bytes.of_str(iso)
+    let out = std.bytes.Bytes.new()
+    let digits = 0u64
+    for b in bytes {
+        if b >= 48u8 && b <= 57u8 {
+            if digits == 8u64 { out.push_byte(45u8) }
+            if digits < 14u64 {
+                out.push_byte(b)
+                digits += 1u64
+            }
+        }
+    }
+    out.into_str_lossy()
+}
+
+pub fn backup_file_name() -> str needs { std.sys.Clock } {
+    "vault-backup-${timestamp_suffix()}.db"
+}
+
+pub fn backup_to(
+    primary_path: str,
+    destination: str,
+) needs { std.sys.Fs, sql.sqlite.Sqlite } fails { sql.Error, std.sys.IoError } {
+    let _ = sql.sqlite.Sqlite.wal_checkpoint_mode(.Truncate)?
+    let bytes = std.sys.Fs.read(primary_path)?
+    std.sys.Fs.write_atomic(destination, bytes)?
+}
+
+pub fn restore_files(
+    primary_path: str,
+    backup_path: str,
+    force: bool,
+) needs { std.sys.Fs } fails { std.sys.IoError, VaultFileError } {
+    if !force { fail VaultFileError.ForceRequired }
+    if !(std.sys.Fs.exists(backup_path) catch { _ => false }) {
+        fail VaultFileError.MissingBackup
+    }
+    let backup = std.sys.Fs.read(backup_path) catch { _ => fail VaultFileError.Io }
+    if !looks_like_vault(backup.clone()) {
+        fail VaultFileError.InvalidBackup
+    }
+    let has_primary = std.sys.Fs.exists(primary_path) catch { _ => false }
+    if has_primary {
+        let old = std.sys.Fs.read(primary_path) catch { _ => fail VaultFileError.Io }
+        let pre = "${primary_path}.pre-restore"
+        std.sys.Fs.write_atomic(pre, old) catch { _ => fail VaultFileError.Io }
+    }
+    std.sys.Fs.write_atomic(primary_path, backup) catch { _ => fail VaultFileError.Io }
+}

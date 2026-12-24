@@ -1,0 +1,13 @@
+Package {
+    name: "vault.sqlite"
+    version: "0.1.0"
+    src: "src"
+    deps: [
+        Dep { name: "vault.domain" }
+        Dep { name: "vault.store", caps: [.Clock, .Random, .Fs] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+    ]
+    caps: [.Clock, .Random, .Fs, .Stdio]
+    test_caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Scheduler]
+}

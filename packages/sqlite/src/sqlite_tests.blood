@@ -1,0 +1,56 @@
+test "header and vault detection" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp")?
+        assert vault.sqlite.has_sqlite_header(std.bytes.of_str("SQLite format 3\u{0}rest"))
+        assert !vault.sqlite.has_sqlite_header(std.bytes.of_str("not a database"))
+        assert vault.sqlite.looks_like_vault(std.bytes.of_str("SQLite format 3\u{0}vault_metadata"))
+        assert !vault.sqlite.looks_like_vault(std.bytes.of_str("SQLite format 3\u{0}other"))
+    }
+}
+
+test "restore requires force and validates backup" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp")?
+        let primary = "/tmp/primary.db".clone()
+        let backup = "/tmp/backup.db".clone()
+        std.sys.Fs.write(primary.clone(), std.bytes.of_str("old-primary"))?
+        let backup_bytes = std.bytes.of_str("SQLite format 3\u{0}vault_metadata-backup")
+        std.sys.Fs.write(backup.clone(), backup_bytes.clone())?
+        let refused = false
+        vault.sqlite.restore_files(primary.clone(), backup.clone(), false) catch {
+            _ => { refused = true }
+        }
+        assert refused
+        let restored = true
+        vault.sqlite.restore_files(primary.clone(), backup.clone(), true) catch {
+            _ => { restored = false }
+        }
+        assert restored
+        let now_bytes = std.sys.Fs.read(primary.clone())?
+        let now_text = std.bytes.Bytes.from_vec(move now_bytes).into_str_lossy()
+        assert now_text.contains("vault_metadata-backup")
+        let prior = std.sys.Fs.read("/tmp/primary.db.pre-restore".clone())?
+        let prior_text = std.bytes.Bytes.from_vec(move prior).into_str_lossy()
+        std.test.assert_eq("pre-restore", "old-primary", prior_text)
+    }
+}
+
+test "restore rejects missing or invalid backup" {
+    provide { std.sys.MemFs() } {
+        std.sys.Fs.make_dir_all("/tmp")?
+        let primary = "/tmp/p2.db".clone()
+        let backup = "/tmp/b2.db".clone()
+        std.sys.Fs.write(primary.clone(), std.bytes.of_str("primary"))?
+        let missing = false
+        vault.sqlite.restore_files(primary.clone(), backup.clone(), true) catch {
+            _ => { missing = true }
+        }
+        assert missing
+        std.sys.Fs.write(backup.clone(), std.bytes.of_str("garbage"))?
+        let invalid = false
+        vault.sqlite.restore_files(primary.clone(), backup.clone(), true) catch {
+            _ => { invalid = true }
+        }
+        assert invalid
+    }
+}
