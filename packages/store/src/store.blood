@@ -507,7 +507,7 @@ priv fn row_to_secret(row: SecretRow, value: str) -> vault.domain.Secret {
 
 pub fn list_secrets_metadata(project_id: str, env_name: str) -> Vec<vault.domain.Secret> needs { sql.Db } fails { sql.Error } {
     let normalized = vault.domain.normalize_environment(env_name)
-    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, tags, metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized ORDER BY key".query_as<SecretRow>()?
+    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, CAST(tags AS TEXT) AS tags, CAST(metadata AS TEXT) AS metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized ORDER BY key".query_as<SecretRow>()?
     let out: Vec<vault.domain.Secret> = []
     for row in rows {
         out.push(row_to_secret(row, "".clone()))
@@ -517,7 +517,7 @@ pub fn list_secrets_metadata(project_id: str, env_name: str) -> Vec<vault.domain
 
 pub fn get_secret(project_id: str, env_name: str, key: str, session: Session) -> Option<vault.domain.Secret> needs { sql.Db } fails { sql.Error, vault.crypto.CryptoError } {
     let normalized = vault.domain.normalize_environment(env_name)
-    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, tags, metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
+    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, CAST(tags AS TEXT) AS tags, CAST(metadata AS TEXT) AS metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
     if rows.len() == 0u64 { return .None }
     let row = rows[0u64]
     let plain = vault.crypto.decrypt_value(row.value.clone(), session.key.clone())?
@@ -526,7 +526,7 @@ pub fn get_secret(project_id: str, env_name: str, key: str, session: Session) ->
 }
 
 pub fn get_secret_by_id(secret_id: str, session: Session) -> Option<vault.domain.Secret> needs { sql.Db } fails { sql.Error, vault.crypto.CryptoError } {
-    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, tags, metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE id = $secret_id".query_as<SecretRow>()?
+    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, CAST(tags AS TEXT) AS tags, CAST(metadata AS TEXT) AS metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE id = $secret_id".query_as<SecretRow>()?
     if rows.len() == 0u64 { return .None }
     let row = rows[0u64]
     let plain = vault.crypto.decrypt_value(row.value.clone(), session.key.clone())?
@@ -552,7 +552,7 @@ pub fn create_secret(
     if !vault.domain.valid_secret_type(secret_type) { fail StoreError.Invalid }
     let normalized = vault.domain.normalize_environment(env_name)
     if get_environment(project_id.clone(), normalized.clone())? is .None { fail StoreError.NotFound }
-    let existing: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, tags, metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
+    let existing: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, CAST(tags AS TEXT) AS tags, CAST(metadata AS TEXT) AS metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
     if existing.len() > 0u64 { fail StoreError.Invalid }
     let id = vault.crypto.random_hex(16u64)?
     let now = now_iso()
@@ -667,7 +667,7 @@ pub fn update_secret(
 
 pub fn delete_secret(project_id: str, env_name: str, key: str) -> bool needs { sql.Db } fails { sql.Error } {
     let normalized = vault.domain.normalize_environment(env_name)
-    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, tags, metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
+    let rows: Vec<SecretRow> = sql"SELECT id, project_id, environment, key, value, type, CAST(tags AS TEXT) AS tags, CAST(metadata AS TEXT) AS metadata, version, previous_id, created_at, created_by, updated_at, updated_by, expires_at, rotate_at, owner, checksum, sync_status, last_synced_at FROM secrets WHERE project_id = $project_id AND environment = $normalized AND key = $key".query_as<SecretRow>()?
     if rows.len() == 0u64 { return false }
     let secret_id = rows[0u64].id.clone()
     let _ = sql"DELETE FROM secrets WHERE id = $secret_id".exec()?
