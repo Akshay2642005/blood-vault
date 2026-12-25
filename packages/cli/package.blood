@@ -6,7 +6,7 @@ Package {
         Dep { name: "vault.domain" }
         Dep { name: "vault.crypto", caps: [.Random] }
         Dep { name: "vault.config", caps: [.Fs, .Env] }
-        Dep { name: "vault.auth", caps: [.Stdio, .Tty, .Process, .Env] }
+        Dep { name: "vault.auth", caps: [.Stdio, .Tty, .Process, .Env, .Fs] }
         Dep { name: "vault.store", caps: [.Clock, .Random, .Fs] }
         Dep { name: "vault.sqlite", caps: [.Clock, .Random, .Fs, .Stdio] }
         Dep { name: "vault.ui" }

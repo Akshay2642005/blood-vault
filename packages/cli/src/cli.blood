@@ -106,7 +106,7 @@ pub fn completion_script(shell: str) -> Option<str> {
         return .Some(r#"# vault bash completion
 _vault_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    local commands="init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help"
+    local commands="init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help"
     COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
 }
 complete -F _vault_complete vault
@@ -115,16 +115,16 @@ complete -F _vault_complete vault
     if shell == "zsh" {
         return .Some(r#"#compdef vault
 _vault() {
-    _values 'vault command' init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help
+    _values 'vault command' init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help
 }
 compdef _vault vault
 "#)
     }
     if shell == "fish" {
-        return .Some("complete -c vault -f -a 'init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help'\n")
+        return .Some("complete -c vault -f -a 'init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help'\n")
     }
     if shell == "powershell" {
-        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','unlock','lock','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
+        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','unlock','lock','register','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
     }
     .None
 }
@@ -415,6 +415,7 @@ priv fn run_dispatch(
     if raw_cmd == "init" { return handle_init(rest, globals, config.clone())? }
     if raw_cmd == "unlock" { return handle_unlock(rest, globals, config.clone())? }
     if raw_cmd == "lock" { return handle_lock(rest, globals, config.clone())? }
+    if raw_cmd == "register" { return handle_register(rest, globals, config.clone())? }
     if raw_cmd == "set" { return handle_set(rest, globals, config)? }
     if raw_cmd == "get" { return handle_get(rest, globals, config)? }
     if raw_cmd == "list" || raw_cmd == "ls" { return handle_list(rest, globals, config)? }
@@ -1408,6 +1409,33 @@ priv fn handle_lock(rest: Vec<str>, globals: Globals, config: vault.config.Confi
         let _ = vault.keychain.forget_master_key(primary_path.clone())
     }
     print_out(vault.ui.render_success("Vault locked", color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_register(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process,
+} fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault register")? }
+    let initialized = vault.store.is_initialized() catch { _ => err_runtime<bool>("failed to inspect vault")? }
+    if !initialized { err_runtime<()>("vault is not initialized; run `vault init`")? }
+    if vault.keychain.keychain_disabled() { err_runtime<()>("keychain is disabled; cannot register this vault")? }
+    let password = vault.auth.ask_password("Enter master password: ") catch {
+        _ => err_runtime<str>("failed to read password")?,
+    }
+    let session = vault.store.unlock(password) catch {
+        vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
+        _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
+    }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    if !vault.keychain.cache_master_key(primary_path.clone(), session.key.clone()) {
+        err_runtime<()>("failed to register vault in keychain")?
+    }
+    if !vault.keychain.cache_session_key(primary_path.clone(), session.key.clone()) {
+        err_runtime<()>("failed to cache session in keychain")?
+    }
+    print_out(vault.ui.render_success("Vault registered on this machine", color_enabled(globals)))
     print_out("\n")
     0u8
 }

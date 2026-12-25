@@ -62,6 +62,7 @@ Commands:
   init                              Initialize a new vault
   unlock                            Unlock with Touch ID or password and cache the session
   lock [--forget]                   Lock and clear cached session or forget master key
+  register                          Register this vault on this machine
   set <project>/<env>/<key> [value] Set a secret
   get <project>/<env>/<key>         Show a secret (masked by default)
   list [project[/env]]              List projects, environments, or secrets

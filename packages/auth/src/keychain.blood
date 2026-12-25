@@ -1,17 +1,18 @@
 namespace vault.keychain
 
-pub fn keychain_disabled() -> bool needs { std.sys.Env } {
-    if std.sys.Env.var("VAULT_NO_KEYCHAIN") is .Some(value) {
+priv fn env_enabled(name: str) -> bool needs { std.sys.Env } {
+    if std.sys.Env.var(name) is .Some(value) {
         return value.len() > 0u64 && value != "0"
     }
     false
 }
 
+pub fn keychain_disabled() -> bool needs { std.sys.Env } {
+    env_enabled("VAULT_NO_KEYCHAIN")
+}
+
 pub fn touch_id_disabled() -> bool needs { std.sys.Env } {
-    if std.sys.Env.var("VAULT_NO_TOUCH_ID") is .Some(value) {
-        return value.len() > 0u64 && value != "0"
-    }
-    false
+    env_enabled("VAULT_NO_TOUCH_ID")
 }
 
 pub fn master_service() -> str {
@@ -42,18 +43,20 @@ pub fn keychain_get(service: str, account: str) -> Option<str> needs { std.sys.P
         service.clone(),
         "-w".clone(),
     ]
-    let out = match run_security(args) {
-        .Some(value) => value,
-        .None => return .None,
+    let result = run_security(args)
+    if result is .Some(out) {
+        let ok = match out.status {
+            .Code { code } => code == 0u8,
+            _ => false,
+        }
+        if ok {
+            let value = std.text.trim(out.stdout.clone())
+            if value.len() > 0u64 {
+                return .Some(value)
+            }
+        }
     }
-    match out.status {
-        .Code { code } => {
-            if code != 0u8 { return .None }
-            let text = std.text.trim(out.stdout.clone())
-            if text.len() == 0u64 { .None } else { .Some(text) }
-        },
-        _ => .None,
-    }
+    .None
 }
 
 pub fn keychain_set(service: str, account: str, secret: str) -> bool needs { std.sys.Process } {
@@ -68,14 +71,14 @@ pub fn keychain_set(service: str, account: str, secret: str) -> bool needs { std
         "-w".clone(),
         secret.clone(),
     ]
-    let out = match run_security(args) {
-        .Some(value) => value,
-        .None => return false,
+    let result = run_security(args)
+    if result is .Some(out) {
+        return match out.status {
+            .Code { code } => code == 0u8,
+            _ => false,
+        }
     }
-    match out.status {
-        .Code { code } => code == 0u8,
-        _ => false,
-    }
+    false
 }
 
 pub fn keychain_delete(service: str, account: str) -> bool needs { std.sys.Process } {
@@ -86,14 +89,14 @@ pub fn keychain_delete(service: str, account: str) -> bool needs { std.sys.Proce
         "-s".clone(),
         service.clone(),
     ]
-    let out = match run_security(args) {
-        .Some(value) => value,
-        .None => return false,
+    let result = run_security(args)
+    if result is .Some(out) {
+        return match out.status {
+            .Code { code } => code == 0u8,
+            _ => false,
+        }
     }
-    match out.status {
-        .Code { code } => code == 0u8,
-        _ => false,
-    }
+    false
 }
 
 pub fn cache_master_key(primary_path: str, key: Vec<u8>) -> bool needs { std.sys.Process, std.sys.Env } {
@@ -106,10 +109,10 @@ pub fn load_master_key(primary_path: str) -> Option<Vec<u8>> needs { std.sys.Pro
     if keychain_disabled() { return .None }
     let raw = keychain_get(master_service(), account_for(primary_path))
     if raw is .Some(encoded) {
-        let key = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
+        let decoded = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
             _ => return .None,
         }
-        return .Some(key)
+        return .Some(decoded)
     }
     .None
 }
@@ -124,10 +127,10 @@ pub fn load_session_key(primary_path: str) -> Option<Vec<u8>> needs { std.sys.Pr
     if keychain_disabled() { return .None }
     let raw = keychain_get(session_service(), account_for(primary_path))
     if raw is .Some(encoded) {
-        let key = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
+        let decoded = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
             _ => return .None,
         }
-        return .Some(key)
+        return .Some(decoded)
     }
     .None
 }
@@ -142,7 +145,18 @@ pub fn forget_master_key(primary_path: str) -> bool needs { std.sys.Process, std
     keychain_delete(master_service(), account_for(primary_path))
 }
 
-pub fn touch_id_authenticate() -> bool needs { std.sys.Process } {
+pub fn touch_id_authenticate() -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    if touch_id_disabled() { return false }
+    let home = match std.sys.Env.var("HOME") {
+        .Some(value) => value,
+        .None => return false,
+    }
+    let cache_dir = "${home}/.cache/vault"
+    let bin_dir = "${cache_dir}/bin"
+    let src = "${cache_dir}/touch-id.swift"
+    let bin = "${bin_dir}/vault"
+    let _ = std.sys.Fs.make_dir_all(cache_dir.clone()) catch { _ => return false }
+    let _ = std.sys.Fs.make_dir_all(bin_dir.clone()) catch { _ => return false }
     let script = r#"import LocalAuthentication
 import Foundation
 import Darwin
@@ -153,6 +167,7 @@ if !ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err)
     print("no")
     exit(2)
 }
+
 ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Vault") { success, _ in
     if success {
         print("yes")
@@ -161,14 +176,39 @@ ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "U
     print("no")
     exit(1)
 }
+
 RunLoop.main.run(until: Date().addingTimeInterval(60))
 print("no")
 exit(3)
 "#.clone()
-    let cmd = std.sys.command("/usr/bin/swift")
-    cmd.args = ["-e".clone(), script]
-    let out = std.sys.Process.run_status(cmd) catch { _ => return false }
-    if out.stdout.contains("yes") {
+    let source_exists = std.sys.Fs.exists(src.clone()) catch { _ => false }
+    let binary_exists = std.sys.Fs.exists(bin.clone()) catch { _ => false }
+    let rebuild = true
+    if source_exists && binary_exists {
+        let previous = std.sys.Fs.read_text(src.clone()) catch { _ => "".clone() }
+        if previous == script {
+            rebuild = false
+        }
+    }
+    if rebuild {
+        let _ = std.sys.Fs.write(src.clone(), std.bytes.of_str(script.clone())) catch { _ => return false }
+        let compile_cmd = std.sys.command("/usr/bin/swiftc")
+        compile_cmd.args = ["-O".clone(), "-o".clone(), bin.clone(), src.clone()]
+        let compiled = std.sys.Process.run_status(compile_cmd) catch { _ => return false }
+        let built = match compiled.status {
+            .Code { code } => code == 0u8,
+            _ => false,
+        }
+        if !built { return false }
+    }
+    let run_cmd = std.sys.command(bin.clone())
+    run_cmd.args = []
+    let result = std.sys.Process.run_status(run_cmd) catch { _ => return false }
+    let exited = match result.status {
+        .Code { code } => code == 0u8,
+        _ => false,
+    }
+    if exited && result.stdout.contains("yes") {
         return true
     }
     false

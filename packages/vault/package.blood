@@ -6,7 +6,7 @@ Package {
     deps: [
         Dep { name: "vault.cli", caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Tty, .Process, .Scheduler] }
         Dep { name: "vault.config", caps: [.Fs, .Env] }
-        Dep { name: "vault.auth", caps: [.Stdio, .Tty, .Process, .Env] }
+        Dep { name: "vault.auth", caps: [.Stdio, .Tty, .Process, .Env, .Fs] }
         Dep { name: "vault.store", caps: [.Clock, .Random, .Fs] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
