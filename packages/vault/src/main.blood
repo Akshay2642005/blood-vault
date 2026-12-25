@@ -1,0 +1,64 @@
+namespace vault
+
+pub fn version() -> str {
+    "0.1.0".clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty, std.sys.Process, std.sys.Clock, std.sys.Random } {
+    let args = std.os.args()
+    if vault.cli.early_exit(args.clone()) is .Some(code) { return code }
+    let cfg_arg = vault.cli.prescan_config(args.clone())
+    let cfg = vault.config.load(cfg_arg) catch {
+        _ => {
+            std.sys.Stdio.eprintln("vault: failed to load configuration")
+            return 1u8
+        },
+    }
+    vault.config.validate_local_only(cfg.clone()) catch {
+        _ => {
+            std.sys.Stdio.eprintln("vault: only local SQLite storage is supported")
+            return 1u8
+        },
+    }
+    let (kind, primary_path) = vault.config.effective_primary(cfg.clone())
+    if kind != "sqlite" {
+        std.sys.Stdio.eprintln("vault: only local SQLite storage is supported")
+        return 1u8
+    }
+    let env_dir = std.sys.Env.var("VAULT_MIGRATIONS_DIR")
+    let migrations_dir = env_dir ?? "migrations"
+    let code = try {
+        provide {
+            std.sys.Clock.Live,
+            std.sys.Random.Live,
+            std.sys.SystemFs,
+            std.sys.SystemEnv,
+            std.sys.SystemStdio,
+            std.sys.Tty.Live,
+            std.sys.SystemProcess,
+            sql.sqlite.Open(primary_path.clone(), .{}),
+            vault.auth.PasswordPrompt.Live,
+            std.tasks.PoolTasks,
+        } {
+            let migrated = true
+            let _ = vault.store.apply_migrations(migrations_dir.clone()) catch {
+                _ => {
+                    migrated = false
+                    0u64
+                },
+            }
+            if !migrated {
+                std.sys.Stdio.eprintln("vault: failed to prepare database migrations")
+                1u8
+            } else {
+                vault.cli.dispatch(args.clone(), cfg.clone())
+            }
+        }
+    } catch {
+        _ => {
+            std.sys.Stdio.eprintln("vault: failed to open database")
+            1u8
+        },
+    }
+    code
+}
