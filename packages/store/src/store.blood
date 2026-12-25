@@ -390,7 +390,7 @@ priv fn row_to_project(row: ProjectRow, move envs: Vec<vault.domain.Environment>
 }
 
 pub fn list_projects() -> Vec<vault.domain.Project> needs { sql.Db } fails { sql.Error } {
-    let rows: Vec<ProjectRow> = sql"SELECT id, name, description, config, created_at, created_by, updated_at FROM projects ORDER BY name".query_as<ProjectRow>()?
+    let rows: Vec<ProjectRow> = sql"SELECT id, name, CAST(description AS TEXT) AS description, CAST(config AS TEXT) AS config, created_at, created_by, updated_at FROM projects ORDER BY name".query_as<ProjectRow>()?
     let out: Vec<vault.domain.Project> = []
     for row in rows {
         let envs = list_environments(row.id.clone())?
@@ -400,7 +400,7 @@ pub fn list_projects() -> Vec<vault.domain.Project> needs { sql.Db } fails { sql
 }
 
 pub fn find_project_by_name(name: str) -> Option<vault.domain.Project> needs { sql.Db } fails { sql.Error } {
-    let rows: Vec<ProjectRow> = sql"SELECT id, name, description, config, created_at, created_by, updated_at FROM projects WHERE name = $name".query_as<ProjectRow>()?
+    let rows: Vec<ProjectRow> = sql"SELECT id, name, CAST(description AS TEXT) AS description, CAST(config AS TEXT) AS config, created_at, created_by, updated_at FROM projects WHERE name = $name".query_as<ProjectRow>()?
     if rows.len() == 0u64 { return .None }
     let row = rows[0u64]
     let envs = list_environments(row.id.clone())?
@@ -715,7 +715,7 @@ pub fn rotate_secret(
 }
 
 pub fn search_metadata(query: str) -> Vec<vault.domain.Secret> needs { sql.Db } fails { sql.Error } {
-    let rows: Vec<SecretRow> = sql"SELECT s.id, s.project_id, s.environment, s.key, s.value, s.type, s.tags, s.metadata, s.version, s.previous_id, s.created_at, s.created_by, s.updated_at, s.updated_by, s.expires_at, s.rotate_at, s.owner, s.checksum, s.sync_status, s.last_synced_at FROM secrets_fts JOIN secrets s ON s.rowid = secrets_fts.rowid WHERE secrets_fts MATCH $query ORDER BY s.project_id, s.environment, s.key".query_as<SecretRow>()?
+    let rows: Vec<SecretRow> = sql"SELECT s.id, s.project_id, s.environment, s.key, s.value, s.type, CAST(s.tags AS TEXT) AS tags, CAST(s.metadata AS TEXT) AS metadata, s.version, s.previous_id, s.created_at, s.created_by, s.updated_at, s.updated_by, s.expires_at, s.rotate_at, s.owner, s.checksum, s.sync_status, s.last_synced_at FROM secrets_fts JOIN secrets s ON s.rowid = secrets_fts.rowid WHERE secrets_fts MATCH $query ORDER BY s.project_id, s.environment, s.key".query_as<SecretRow>()?
     let out: Vec<vault.domain.Secret> = []
     for row in rows {
         out.push(row_to_secret(row, "".clone()))
