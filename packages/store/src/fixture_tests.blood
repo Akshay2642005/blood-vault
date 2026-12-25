@@ -1,0 +1,51 @@
+test "open and mutate Go fixture vault" {
+    provide { std.sys.SystemFs } {
+        let bytes = std.sys.Fs.read("testdata/vault-v1/vault-go.db")?
+        std.sys.Fs.write("/tmp/vault-blood-fixture.db", bytes)?
+    }
+    provide { std.sys.Clock.Live, std.sys.Random.Live, std.sys.SystemFs, sql.sqlite.Open("/tmp/vault-blood-fixture.db", .{}) } {
+        let applied = vault.store.apply_migrations("migrations")?
+        assert applied >= 2u64
+        let session = vault.store.unlock("VaultFixture1!")?
+        let projects = vault.store.list_projects()?
+        std.test.assert_eq("fixture projects", 2u64, projects.len())
+        std.test.assert_eq("first project", "analytics".clone(), projects[0u64].name.clone())
+        let myapp = vault.store.find_project_by_name("myapp".clone())?
+        let proj = myapp ?? vault.domain.Project {}
+        std.test.assert_eq("myapp envs", 3u64, proj.environments.len())
+        let fetched = vault.store.get_secret(proj.id.clone(), "dev".clone(), "API_KEY".clone(), vault.store.Session { key: session.key.clone() })?
+        let secret = fetched ?? vault.domain.Secret {}
+        std.test.assert_eq("fixture secret value", "sk_live_fixture_value_002".clone(), secret.value.clone())
+        std.test.assert_eq("fixture secret version", 2u64, secret.version)
+        std.test.assert_eq("fixture tags", 3u64, secret.tags.len())
+        let hits = vault.store.search_metadata("API_KEY".clone())?
+        assert hits.len() >= 1u64
+        std.test.assert_eq("search hides value", 0u64, hits[0u64].value.len())
+        let updated = vault.store.update_secret(proj.id.clone(), "dev".clone(), "API_KEY".clone(), "updated-fixture-value".clone(), .None, .None, .None, .None, .None, "tester".clone(), vault.store.Session { key: session.key.clone() })?
+        std.test.assert_eq("update bumps version", 3u64, updated.version)
+        let versions = vault.store.list_secret_versions(secret.id.clone(), vault.store.Session { key: session.key.clone() })?
+        std.test.assert_eq("fixture versions", 3u64, versions.len())
+        let _ = std.sys.Fs.remove("/tmp/vault-blood-fixture.db")?
+    }
+}
+
+test "legacy sync tables survive Blood updates" {
+    provide { std.sys.SystemFs } {
+        let bytes = std.sys.Fs.read("testdata/vault-v1/legacy-sync.db")?
+        std.sys.Fs.write("/tmp/vault-blood-legacy.db", bytes)?
+    }
+    provide { std.sys.Clock.Live, std.sys.Random.Live, std.sys.SystemFs, sql.sqlite.Open("/tmp/vault-blood-legacy.db", .{}) } {
+        let _ = vault.store.apply_migrations("migrations")?
+        let session = vault.store.unlock("VaultFixture1!")?
+        let found = vault.store.find_project_by_name("myapp".clone())?
+        let proj = found ?? vault.domain.Project {}
+        let _ = vault.store.update_secret(proj.id.clone(), "dev".clone(), "API_KEY".clone(), "changed-value".clone(), .None, .None, .None, .None, .None, "tester".clone(), vault.store.Session { key: session.key.clone() })?
+        let tombstones = sql"SELECT COUNT(*) AS n FROM secret_tombstones".scalar<i64>()?
+        std.test.assert_eq("legacy tombstones preserved", 1i64, tombstones)
+        let runs = sql"SELECT COUNT(*) AS n FROM sync_runs".scalar<i64>()?
+        std.test.assert_eq("legacy sync runs preserved", 1i64, runs)
+        let deleting = vault.store.delete_secret(proj.id.clone(), "staging".clone(), "STAGING_KEY".clone())?
+        assert deleting
+        let _ = std.sys.Fs.remove("/tmp/vault-blood-legacy.db")?
+    }
+}
