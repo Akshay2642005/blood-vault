@@ -106,7 +106,7 @@ pub fn completion_script(shell: str) -> Option<str> {
         return .Some(r#"# vault bash completion
 _vault_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    local commands="init set get list delete project version rotate import export run search show diff backup restore completion help"
+    local commands="init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help"
     COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
 }
 complete -F _vault_complete vault
@@ -115,16 +115,16 @@ complete -F _vault_complete vault
     if shell == "zsh" {
         return .Some(r#"#compdef vault
 _vault() {
-    _values 'vault command' init set get list delete project version rotate import export run search show diff backup restore completion help
+    _values 'vault command' init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help
 }
 compdef _vault vault
 "#)
     }
     if shell == "fish" {
-        return .Some("complete -c vault -f -a 'init set get list delete project version rotate import export run search show diff backup restore completion help'\n")
+        return .Some("complete -c vault -f -a 'init unlock lock set get list delete project version rotate import export run search show diff backup restore completion help'\n")
     }
     if shell == "powershell" {
-        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
+        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','unlock','lock','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
     }
     .None
 }
@@ -412,7 +412,9 @@ priv fn run_dispatch(
         rest.push(tokens[i].clone())
         i += 1u64
     }
-    if raw_cmd == "init" { return handle_init(rest, globals)? }
+    if raw_cmd == "init" { return handle_init(rest, globals, config.clone())? }
+    if raw_cmd == "unlock" { return handle_unlock(rest, globals, config.clone())? }
+    if raw_cmd == "lock" { return handle_lock(rest, globals, config.clone())? }
     if raw_cmd == "set" { return handle_set(rest, globals, config)? }
     if raw_cmd == "get" { return handle_get(rest, globals, config)? }
     if raw_cmd == "list" || raw_cmd == "ls" { return handle_list(rest, globals, config)? }
@@ -442,16 +444,36 @@ priv fn run_dispatch(
     err_usage<u8>("unknown command `${raw_cmd}`; run `vault help`")?
 }
 
-priv fn unlock_prompt() -> vault.store.Session needs {
-    sql.Db, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random,
+priv fn unlock_prompt(config: vault.config.Config) -> vault.store.Session needs {
+    sql.Db, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let cached = vault.keychain.load_session_key(primary_path.clone())
+    if cached is .Some(raw_key) {
+        let restored_ok = true
+        let restored = vault.store.unlock_with_key(raw_key) catch {
+            _ => {
+                restored_ok = false
+                vault.store.Session { key: [] }
+            },
+        }
+        if restored_ok {
+            return restored
+        }
+    }
+    if !std.sys.Stdio.is_tty(0i32) {
+        err_runtime<vault.store.Session>("vault is locked; run `vault unlock`")?
+    }
     let password = vault.auth.ask_password("Enter master password: ") catch {
         _ => err_runtime<str>("failed to read password")?,
     }
-    vault.store.unlock(password) catch {
+    let session = vault.store.unlock(password) catch {
         vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
         _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
     }
+    let _ = vault.keychain.cache_master_key(primary_path.clone(), session.key.clone())
+    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
+    session
 }
 
 priv fn find_project_or_fail(name: str) -> vault.domain.Project needs {
@@ -513,8 +535,8 @@ priv fn timestamp_after(spec: str, label: str) -> str needs { std.sys.Stdio, std
     std.time.format_rfc3339(target)
 }
 
-priv fn handle_init(rest: Vec<str>, globals: Globals) -> u8 needs { std.sys.Env,
-    sql.Db, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random,
+priv fn handle_init(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    std.sys.Env, sql.Db, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault init")? }
@@ -530,6 +552,9 @@ priv fn handle_init(rest: Vec<str>, globals: Globals) -> u8 needs { std.sys.Env,
     print_out(vault.ui.render_success("Vault initialized successfully", color_enabled(globals)))
     print_out("\n")
     if session.key.len() == 0u64 { err_runtime<()>("failed to initialize vault")? }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let _ = vault.keychain.cache_master_key(primary_path.clone(), session.key.clone())
+    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
     0u8
 }
 
@@ -566,7 +591,7 @@ priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config
     let rotate_at: Option<str> = if opt_one(p, "--rotate-after") is .Some(spec) {
         .Some(timestamp_after(spec.clone(), "rotate-after")?)
     } else { .None }
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let found_project = vault.store.find_project_by_name(project_name.clone()) catch { _ => err_runtime<Option<vault.domain.Project>>("failed to load project")? }
     let project = if found_project is .Some(pr) {
         pr
@@ -610,7 +635,7 @@ priv fn handle_get(rest: Vec<str>, globals: Globals, config: vault.config.Config
     let secret_key = parts[2u64].clone()
     let show = has_flag(p.clone(), "--show")
     let as_json = has_flag(p, "--json")
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
@@ -647,7 +672,7 @@ priv fn handle_list(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault list [project[/environment]]")? }
     let color = color_enabled(globals)
     if p.pos.len() == 0u64 {
-        let session = unlock_prompt()?
+        let session = unlock_prompt(config.clone())?
         let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
         if projects.len() == 0u64 { print_out("No projects found.\n"); return 0u8 }
         let rows: Vec<(str, str, u64)> = []
@@ -660,7 +685,7 @@ priv fn handle_list(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     }
     let parts = split_path(p.pos[0u64].clone())
     if parts.len() > 2u64 { err_usage<()>("usage: vault list [project[/environment]]")? }
-    let _ = unlock_prompt()?
+    let _ = unlock_prompt(config.clone())?
     if parts.len() == 1u64 {
         let project = find_project_or_fail(parts[0u64].clone())?
         let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
@@ -701,7 +726,7 @@ priv fn handle_delete(rest: Vec<str>, globals: Globals, config: vault.config.Con
     let project_name = parts[0u64].clone()
     let env_name = vault.domain.normalize_environment(parts[1u64].clone())
     let secret_key = parts[2u64].clone()
-    let _ = unlock_prompt()?
+    let _ = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     let removed = vault.store.delete_secret(project.id.clone(), env_name.clone(), secret_key.clone()) catch { _ => err_runtime<bool>("failed to delete secret")? }
     if !removed { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
@@ -721,7 +746,7 @@ priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Co
     if sub == "create" {
         let p = parse_command(tail, [])?
         if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault project create <name>")? }
-        let _ = unlock_prompt()?
+        let _ = unlock_prompt(config.clone())?
         let actor = current_actor()
         let _ = vault.store.create_project(p.pos[0u64].clone(), "", actor) catch { _ => err_runtime<vault.domain.Project>("failed to create project")? }
         print_out("✓ Project created: ${p.pos[0u64]}\n")
@@ -730,7 +755,7 @@ priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Co
     if sub == "list" || sub == "ls" {
         let p = parse_command(tail, [])?
         if p.trailing.len() > 0u64 || p.pos.len() != 0u64 { err_usage<()>("usage: vault project list")? }
-        let _ = unlock_prompt()?
+        let _ = unlock_prompt(config.clone())?
         let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
         if projects.len() == 0u64 { print_out("No projects found.\n"); return 0u8 }
         let rows: Vec<(str, str, u64)> = []
@@ -744,7 +769,7 @@ priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Co
     if sub == "delete" || sub == "rm" {
         let p = parse_command(tail, [])?
         if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault project delete <name>")? }
-        let _ = unlock_prompt()?
+        let _ = unlock_prompt(config.clone())?
         let removed = vault.store.delete_project(p.pos[0u64].clone()) catch { _ => err_runtime<bool>("failed to delete project")? }
         if !removed { err_runtime<()>("project not found: ${p.pos[0u64]}")? }
         print_out("✓ Project deleted: ${p.pos[0u64]}\n")
@@ -766,7 +791,7 @@ priv fn handle_version(rest: Vec<str>, globals: Globals, config: vault.config.Co
     let project_name = parts[0u64].clone()
     let env_name = vault.domain.normalize_environment(parts[1u64].clone())
     let secret_key = parts[2u64].clone()
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     let secret_opt = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session.clone()) catch {
         _ => err_runtime<Option<vault.domain.Secret>>("failed to load secret")?,
@@ -803,7 +828,7 @@ priv fn handle_rotate(rest: Vec<str>, globals: Globals, config: vault.config.Con
     if stype is .Some(t) {
         if !vault.domain.valid_secret_type(t.clone()) { err_usage<()>("invalid secret type: ${t}")? }
     }
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
@@ -984,7 +1009,7 @@ priv fn handle_import(rest: Vec<str>, globals: Globals, config: vault.config.Con
     let skip_errors = has_flag(p, "--skip-errors")
     let text = std.sys.Fs.read_text(file_path.clone()) catch { _ => err_runtime<str>("failed to read file: ${file_path}")? }
     let items = if fmt == "env" { parse_env_import(text) } else { parse_structured_import(text)? }
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
@@ -1056,7 +1081,7 @@ priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Con
     let mask = has_flag(p.clone(), "--mask")
     let include_meta = has_flag(p.clone(), "--include-meta")
     if include_meta && fmt == "env" { err_usage<()>("--include-meta is only valid for json and yaml exports")? }
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
@@ -1096,7 +1121,7 @@ priv fn handle_search(rest: Vec<str>, globals: Globals, config: vault.config.Con
     if all && project_filter is .Some(_) { err_usage<()>("--all and --project cannot be used together")? }
     let limit = if opt_one(p.clone(), "--limit") is .Some(raw) { parse_u64_strict(raw, "limit")? } else { 50u64 }
     let query = p.pos[0u64].clone()
-    let _ = unlock_prompt()?
+    let _ = unlock_prompt(config.clone())?
     let filter_id: Option<str> = if project_filter is .Some(name) {
         let project = find_project_or_fail(name)?;
         .Some(project.id.clone())
@@ -1163,7 +1188,7 @@ priv fn handle_show(rest: Vec<str>, globals: Globals, config: vault.config.Confi
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault show [project]")? }
-    let _ = unlock_prompt()?
+    let _ = unlock_prompt(config.clone())?
     let projects = vault.store.list_projects() catch { _ => err_runtime<Vec<vault.domain.Project>>("failed to list projects")? }
     let selected = projects
     if p.pos.len() == 1u64 {
@@ -1229,7 +1254,7 @@ priv fn handle_diff(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     if right.len() == 2u64 && right[0u64] != project_name { err_usage<()>("both diff paths must belong to the same project")? }
     let env_left = vault.domain.normalize_environment(left[1u64].clone())
     let env_right = vault.domain.normalize_environment(if right.len() == 2u64 { right[1u64].clone() } else { right[0u64].clone() })
-    let _ = unlock_prompt()?
+    let _ = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_left.clone())? { err_runtime<()>("environment '${env_left}' not found in project '${project_name}'")? }
     if !env_exists(project.id.clone(), env_right.clone())? { err_runtime<()>("environment '${env_right}' not found in project '${project_name}'")? }
@@ -1318,6 +1343,75 @@ priv fn handle_restore(rest: Vec<str>, globals: Globals, config: vault.config.Co
     0u8
 }
 
+priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite } fails { CliError } {
+    let p = parse_command(rest, [])?
+    if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
+        err_usage<()>("usage: vault unlock")?
+    }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let cached = vault.keychain.load_session_key(primary_path.clone())
+    if cached is .Some(raw_key) {
+        let empty_key: Vec<u8> = []
+        let valid = true
+        let existing = vault.store.unlock_with_key(raw_key) catch {
+            _ => {
+                valid = false
+                vault.store.Session { key: empty_key.clone() }
+            },
+        }
+        if valid {
+            print_out(vault.ui.render_success("Vault is already unlocked", color_enabled(globals)))
+            print_out("\n")
+            return 0u8
+        }
+    }
+    let master = vault.keychain.load_master_key(primary_path.clone())
+    if master is .Some(raw_master) {
+        if !vault.keychain.touch_id_disabled() {
+            let touched = vault.keychain.touch_id_authenticate()
+            if touched {
+                let empty_key: Vec<u8> = []
+                let valid = true
+                let session = vault.store.unlock_with_key(raw_master) catch {
+                    _ => {
+                        valid = false
+                        vault.store.Session { key: empty_key.clone() }
+                    },
+                }
+                if valid {
+                    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
+                    print_out(vault.ui.render_success("Vault unlocked", color_enabled(globals)))
+                    print_out("\n")
+                    return 0u8
+                }
+            }
+        }
+    }
+    let session = unlock_prompt(config.clone())?
+    if session.key.len() == 0u64 {
+        err_runtime<()>("failed to unlock vault")?
+    }
+    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
+    print_out(vault.ui.render_success("Vault unlocked", color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
+priv fn handle_lock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process } fails { CliError } {
+    let p = parse_command(rest, [bool_spec("--forget")])?
+    if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
+        err_usage<()>("usage: vault lock [--forget]")?
+    }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let _ = vault.keychain.clear_session_key(primary_path.clone())
+    if has_flag(p, "--forget") {
+        let _ = vault.keychain.forget_master_key(primary_path.clone())
+    }
+    print_out(vault.ui.render_success("Vault locked", color_enabled(globals)))
+    print_out("\n")
+    0u8
+}
+
 priv fn handle_run(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
     std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
@@ -1344,7 +1438,7 @@ priv fn handle_run(rest: Vec<str>, globals: Globals, config: vault.config.Config
     let project_name = parts[0u64].clone()
     let env_name = vault.domain.normalize_environment(parts[1u64].clone())
     let dry_run = has_flag(p.clone(), "--dry-run")
-    let session = unlock_prompt()?
+    let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?

@@ -60,6 +60,8 @@ pub fn render_help() -> str {
 
 Commands:
   init                              Initialize a new vault
+  unlock                            Unlock with Touch ID or password and cache the session
+  lock [--forget]                   Lock and clear cached session or forget master key
   set <project>/<env>/<key> [value] Set a secret
   get <project>/<env>/<key>         Show a secret (masked by default)
   list [project[/env]]              List projects, environments, or secrets
@@ -76,7 +78,6 @@ Commands:
   backup [-o <file|dir>]            Make a consistent local backup
   restore <file> --force            Restore from a backup
   completion <shell>                Print shell completion script
-  version <project>/<env>/<key>     Show secret version history
   help [command]                    Show this help
 
 Global options:

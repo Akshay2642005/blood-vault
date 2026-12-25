@@ -39,6 +39,7 @@ def run(args, expect=None, code=0, reject=None):
     master, slave = pty.openpty()
     env = dict(os.environ)
     env["TERM"] = "dumb"
+    env["VAULT_NO_KEYCHAIN"] = "1"
     proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True, env=env)
     os.close(slave)
     output = bytearray()
