@@ -1,5 +1,16 @@
+priv fn clean_tmp(base: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let paths: Vec<str> = [base.clone(), "${base}-wal", "${base}-shm"]
+    for item in paths {
+        let present = std.sys.Fs.exists(item.clone()) catch { _ => false }
+        if present {
+            std.sys.Fs.remove(item)?
+        }
+    }
+}
+
 test "open and mutate Go fixture vault" {
     provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-fixture.db")?
         let bytes = std.sys.Fs.read("testdata/vault-v1/vault-go.db")?
         std.sys.Fs.write("/tmp/vault-blood-fixture.db", bytes)?
     }
@@ -25,12 +36,15 @@ test "open and mutate Go fixture vault" {
         std.test.assert_eq("update bumps version", 3u64, updated.version)
         let versions = vault.store.list_secret_versions(secret.id.clone(), vault.store.Session { key: session.key.clone() })?
         std.test.assert_eq("fixture versions", 3u64, versions.len())
-        let _ = std.sys.Fs.remove("/tmp/vault-blood-fixture.db")?
+    }
+    provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-fixture.db")?
     }
 }
 
 test "legacy sync tables survive Blood updates" {
     provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-legacy.db")?
         let bytes = std.sys.Fs.read("testdata/vault-v1/legacy-sync.db")?
         std.sys.Fs.write("/tmp/vault-blood-legacy.db", bytes)?
     }
@@ -46,6 +60,8 @@ test "legacy sync tables survive Blood updates" {
         std.test.assert_eq("legacy sync runs preserved", 1i64, runs)
         let deleting = vault.store.delete_secret(proj.id.clone(), "staging".clone(), "STAGING_KEY".clone())?
         assert deleting
-        let _ = std.sys.Fs.remove("/tmp/vault-blood-legacy.db")?
+    }
+    provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-legacy.db")?
     }
 }
