@@ -1,6 +1,6 @@
 # Vault Product Brief
 
-**Status**: Draft for review
+**Status**: Final
 **Date**: 2026-12-26
 
 ## What Vault is

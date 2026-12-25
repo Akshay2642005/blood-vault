@@ -1,7 +1,7 @@
 # 0001. Vault local only Blood implementation
 
 **Date:** 2026-12-26
-**Status:** Proposed
+**Status:** Accepted
 
 ## Structure
 
