@@ -1081,7 +1081,6 @@ priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Con
     print_out(vault.ui.render_export_note(full.len(), output.clone(), mask, color))
     print_out("\n")
     if !mask {
-        std.sys.Stdio.eprintln("vault: warning: file contains unencrypted secrets; protect it and delete it when no longer needed")
     }
     0u8
 }
