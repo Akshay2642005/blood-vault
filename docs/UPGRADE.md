@@ -28,3 +28,7 @@ Go Vault stored JSON configuration, tags, and metadata in BLOB columns for some 
 ```
 
 If a file has a schema version newer than 1, Blood stops with an upgrade error instead of changing it.
+
+## Keychain unlock
+
+The Blood version adds optional macOS Keychain caching for the vault key. Run `vault unlock` once to cache a session key. Touch ID is used when available and a cached master key exists; the master password remains the fallback. Run `vault lock` to clear the session key or `vault lock --forget` to clear the cached master key too. The database format and master password do not change.

@@ -38,3 +38,9 @@ Fixture tests copy the database to `/tmp`, apply migrations, unlock, read, updat
 ## Smoke testing
 
 `scripts/smoke.sh` builds the binary and runs the main commands through a pseudo terminal against a fresh temporary vault. It checks initialization, secret lifecycle, search, dry run, child environment injection, backup, restore, and completion output.
+
+## Keychain tests
+
+Set `VAULT_NO_KEYCHAIN=1` to exercise the password flow without writing to the macOS Keychain. Set `VAULT_NO_TOUCH_ID=1` to skip Touch ID and use the password fallback during manual unlock checks. `scripts/smoke.sh` sets `VAULT_NO_KEYCHAIN=1` for its temporary vault.
+
+For manual local checks without touching the real Keychain, point the config at a temporary vault path. `init` caches keys for that path only. Run `vault lock --forget` at the end to remove both Keychain items.

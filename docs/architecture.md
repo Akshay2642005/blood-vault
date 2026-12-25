@@ -44,3 +44,9 @@ Password keys use Argon2id with 3 iterations, 65536 KiB memory, 4 lanes, and a 3
 ## Testing
 
 Each package has sibling `*_tests.blood` files. Store tests use memory SQLite and migration files. Backup and restore tests use the in memory filesystem. Fixture tests copy `testdata/vault-v1/vault-go.db` and `testdata/vault-v1/legacy-sync.db` to temporary files, verify unlocks, reads, updates, versions, FTS search, and untouched legacy sync rows.
+
+## Keychain and Touch ID
+
+`packages/auth/src/keychain.blood` stores the master key and the active session key as generic password items in the macOS login Keychain, using services `vault.master` and `vault.session` with the primary vault path as the account. Keychain access uses `/usr/bin/security` with allow any application access so child processes and agents can read the session key while unlocked. Touch ID uses `/usr/bin/swift` with LocalAuthentication and falls back to the master password when biometrics fail or are unavailable. Set `VAULT_NO_KEYCHAIN=1` or `VAULT_NO_TOUCH_ID=1` to disable these paths.
+
+`vault unlock` validates a cached key with `vault.store.unlock_with_key` against the vault auth hash. If no valid session key is cached, it tries the Touch ID path with a cached master key, then falls back to the master password. Successful password unlocks refresh both keychain items. `vault lock` clears the session item; `--forget` clears the master item too. Commands first try the session item from `unlock_prompt`, then fall back to an interactive password prompt with a clear locked message when stdin is not a TTY.
