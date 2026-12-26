@@ -15,6 +15,7 @@ Vault is a local secrets manager written in the Blood programming language. It u
 - `packages/ui`: pure terminal renderer
 - `packages/cli`: parser, commands, transfer, run
 - `packages/vault`: binary entrypoint and live layer wiring
+- `site/`: Astro + Starlight marketing and documentation site (independent npm project, not a Blood package)
 - `migrations/`: SQLite SQL migration files read at runtime
 - `testdata/vault-v1/`: Go era compatibility fixtures
 - `docs/`: product brief, specs, architecture, upgrade notes
@@ -32,6 +33,17 @@ blood lint
 ```
 
 If the package lock is missing or dependencies changed, run `blood pkg lock`.
+
+The site is a separate npm project:
+
+```sh
+cd site
+npm ci
+npm run check
+npm run build
+```
+
+Run `npm run dev` from `site/` for the local site preview.
 
 ## Conventions
 

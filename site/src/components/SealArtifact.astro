@@ -1,0 +1,204 @@
+---
+// Original pencil/engraved illustration: a sealed steel vault door, hatched
+// in graphite greys with thin red annotation lines. No copied artwork.
+const dial = { cx: 300, cy: 306 };
+const ticks = Array.from({ length: 48 }, (_, i) => {
+  const angle = (i * 7.5 - 90) * (Math.PI / 180);
+  const strong = i % 4 === 0;
+  const inner = strong ? 48 : 52;
+  const outer = 58;
+  return {
+    x1: (dial.cx + Math.cos(angle) * inner).toFixed(2),
+    y1: (dial.cy + Math.sin(angle) * inner).toFixed(2),
+    x2: (dial.cx + Math.cos(angle) * outer).toFixed(2),
+    y2: (dial.cy + Math.sin(angle) * outer).toFixed(2),
+    strong,
+  };
+});
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const edge = (p: [number, number], q: [number, number], n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    x: lerp(p[0], q[0], (i + 0.5) / n),
+    y: lerp(p[1], q[1], (i + 0.5) / n),
+  }));
+
+// Rivets around the outer front face: top, bottom, left, right edges.
+const rivets = [
+  ...edge([164, 178], [426, 166], 7),
+  ...edge([420, 466], [144, 480], 7),
+  ...edge([158, 190], [146, 466], 5),
+  ...edge([430, 174], [446, 462], 5),
+];
+---
+
+<div class="hero-art is-replay">
+  <div class="drop-stage">
+    <svg
+      viewBox="0 0 600 600"
+      role="img"
+      aria-label="Pencil sketch of a sealed steel vault door with a combination dial, iron rivets, a keyhole and red annotation lines for argon2id, AES-256-GCM, vault.db, keychain and no network."
+    >
+      <defs>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#b8b8b8" stroke-width="0.9" opacity="0.55" />
+        </pattern>
+        <pattern id="hatchDense" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+          <line x1="0" y1="0" x2="0" y2="4.2" stroke="#9a9a9a" stroke-width="0.8" opacity="0.6" />
+        </pattern>
+        <pattern id="crossHatch" width="7" height="7" patternUnits="userSpaceOnUse">
+          <path d="M0 7L7 0M0 0L7 7" stroke="#8f8f8f" stroke-width="0.65" opacity="0.45" />
+        </pattern>
+        <pattern id="grain" width="70" height="70" patternUnits="userSpaceOnUse">
+          <circle cx="8" cy="14" r="0.7" fill="#d4d4d4" opacity="0.16" />
+          <circle cx="36" cy="6" r="0.55" fill="#d4d4d4" opacity="0.12" />
+          <circle cx="57" cy="31" r="0.75" fill="#d4d4d4" opacity="0.14" />
+          <circle cx="20" cy="49" r="0.6" fill="#d4d4d4" opacity="0.13" />
+          <circle cx="47" cy="61" r="0.7" fill="#d4d4d4" opacity="0.12" />
+          <path d="M4 33l8-5M54 12l7 4M29 58l7 3" stroke="#c8c8c8" stroke-width="0.5" opacity="0.16" />
+        </pattern>
+        <filter id="sketch" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="11" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="0.28" />
+        </filter>
+      </defs>
+
+      <!-- Graphite annotations and red leader lines, drawn like field notes. -->
+      <g class="fig-label" filter="url(#sketch)">
+        <text x="30" y="42" class="fig-label red">FIG. 02 / SEALED OBJECT</text>
+        <text x="30" y="62" fill="#a8a8a8">vault.door — local only</text>
+
+        <text x="30" y="100" class="fig-label red">argon2id</text>
+        <text x="30" y="120" fill="#d4d4d4">master password → key</text>
+        <text x="570" y="100" text-anchor="end" class="fig-label red">AES-256-GCM</text>
+        <text x="570" y="120" text-anchor="end" fill="#d4d4d4">sealed at rest</text>
+        <text x="570" y="348" text-anchor="end" class="fig-label red">vault.db</text>
+        <text x="570" y="370" text-anchor="end" fill="#d4d4d4">one sqlite file</text>
+        <text x="570" y="414" text-anchor="end" class="fig-label red">keychain</text>
+        <text x="570" y="436" text-anchor="end" fill="#d4d4d4">login cache</text>
+        <text x="30" y="560" class="fig-label red">NO NETWORK</text>
+        <text x="30" y="582" fill="#d4d4d4">no server · no sync · no daemon</text>
+      </g>
+
+      <g class="leaders" fill="none" stroke="#dc1f3a" stroke-width="1.2" stroke-linecap="round">
+        <path class="leader" pathLength="100" d="M188 126 C 214 168, 240 206, 266 244" />
+        <path class="leader" pathLength="100" d="M470 126 C 452 160, 430 186, 404 214" />
+        <path class="leader" pathLength="100" d="M476 362 C 458 378, 442 398, 430 420" />
+        <path class="leader" pathLength="100" d="M556 446 C 546 458, 538 470, 530 482" />
+        <path class="leader" pathLength="100" d="M168 552 C 194 544, 204 516, 178 500" />
+      </g>
+      <g class="leader-dot" fill="#ff4258">
+        <circle cx="266" cy="244" r="3.2" />
+        <circle cx="404" cy="214" r="3.2" />
+        <circle cx="430" cy="420" r="3.2" />
+        <circle cx="530" cy="482" r="3.2" />
+        <circle cx="178" cy="500" r="3.2" />
+      </g>
+
+      <!-- Ground shadow: loose graphite hatching. -->
+      <g filter="url(#sketch)" fill="none" stroke="#5b5b5b" stroke-width="1">
+        <path d="M92 514 C 150 534, 386 536, 478 512" opacity="0.8" />
+        <path d="M110 522 C 190 544, 360 540, 452 520" opacity="0.55" />
+        <path d="M62 511l22 8M78 519l18 7M506 504l20 -9M518 512l24 -10" opacity="0.6" />
+      </g>
+
+      <!-- Safe body: side, top and front faces in graphite. -->
+      <g filter="url(#sketch)" stroke="#d4d4d4" stroke-width="1.8" stroke-linejoin="round">
+        <!-- left depth face -->
+        <path d="M122 152 L152 170 L130 490 L100 472 Z" fill="url(#hatchDense)" />
+        <path d="M100 472 L130 490 M122 152 L100 472" stroke="#7a7a7a" stroke-width="1.2" />
+        <!-- top depth face -->
+        <path d="M152 168 L122 150 L408 136 L438 154 Z" fill="url(#hatch)" />
+        <path d="M122 150 L408 136" stroke="#b0b0b0" stroke-width="1.4" />
+        <!-- front face -->
+        <path class="safe-front" d="M152 168 L438 154 L458 474 L130 490 Z" fill="#111111" />
+        <!-- door slab -->
+        <path class="safe-door" d="M178 196 L414 182 L432 446 L158 462 Z" fill="#0d0d0d" stroke="#f0f0f0" stroke-width="2.2" />
+        <path d="M186 204 L406 191 L423 437 L167 452 Z" fill="url(#hatch)" opacity="0.62" stroke="#8f8f8f" stroke-width="1" />
+        <path d="M190 209 L402 196 L418 432 L172 447 Z" fill="url(#crossHatch)" opacity="0.45" stroke="#c8c8c8" stroke-width="0.9" />
+
+        <!-- inner bevel -->
+        <path d="M220 230 L392 220 L405 414 L200 427 Z" fill="#0b0b0b" stroke="#bcbcbc" stroke-width="1.25" />
+        <path d="M226 236 L386 226 L398 408 L206 421 Z" fill="url(#hatch)" opacity="0.36" />
+
+        <!-- door seam highlights -->
+        <path d="M178 196 L158 462" stroke="#f0f0f0" stroke-width="3.1" opacity="0.9" />
+        <path d="M414 182 L432 446" stroke="#9a9a9a" stroke-width="1.3" />
+
+        <!-- rivets -->
+        <g fill="#1b1b1b" stroke="#e6e6e6" stroke-width="1.1">
+          {rivets.map((r) => (
+            <circle cx={r.x} cy={r.y} r="2.6" />
+          ))}
+        </g>
+        <g fill="#f0f0f0" opacity="0.75">
+          {rivets.map((r) => (
+            <circle cx={r.x - 0.8} cy={r.y - 0.8} r="0.65" />
+          ))}
+        </g>
+
+        <!-- feet -->
+        <path d="M126 488 L152 484 L150 502 L122 504 Z" fill="#161616" stroke="#c8c8c8" stroke-width="1.2" />
+        <path d="M428 472 L456 470 L462 486 L434 490 Z" fill="#161616" stroke="#c8c8c8" stroke-width="1.2" />
+      </g>
+
+      <!-- Combination dial and handle, rotated on replay. -->
+      <g class="dial-ring" filter="url(#sketch)" stroke-linecap="round">
+        <circle cx={dial.cx} cy={dial.cy} r="66" fill="#0c0c0c" stroke="#e6e6e6" stroke-width="2.2" />
+        <circle cx={dial.cx} cy={dial.cy} r="59" fill="none" stroke="#8a8a8a" stroke-width="1" />
+        {ticks.map((t) => (
+          <line
+            x1={t.x1}
+            y1={t.y1}
+            x2={t.x2}
+            y2={t.y2}
+            stroke={t.strong ? "#e6e6e6" : "#7a7a7a"}
+            stroke-width={t.strong ? 1.4 : 0.85}
+          />
+        ))}
+        <circle cx={dial.cx} cy={dial.cy} r="44" fill="url(#hatchDense)" stroke="#d4d4d4" stroke-width="1.2" />
+        <circle cx={dial.cx} cy={dial.cy} r="38" fill="#0d0d0d" stroke="#7a7a7a" stroke-width="0.9" />
+        <circle cx={dial.cx} cy={dial.cy} r="16" fill="#171717" stroke="#f0f0f0" stroke-width="1.8" />
+        <circle cx={dial.cx} cy={dial.cy} r="5" fill="#0a0a0a" stroke="#b8b8b8" stroke-width="1.1" />
+        <path d="M300 306 L300 268" stroke="#dc1f3a" stroke-width="1.6" />
+        <circle cx="300" cy="266" r="2.5" fill="#ff4258" stroke="none" />
+        <path d="M286 306h28M300 292v28" stroke="#e6e6e6" stroke-width="1.3" opacity="0.85" />
+        <path d="M242 306a58 58 0 0 1 30 -50M358 306a58 58 0 0 1 -30 50" stroke="#b8b8b8" stroke-width="1" opacity="0.8" />
+      </g>
+
+      <!-- Keyhole escutcheon -->
+      <g filter="url(#sketch)" stroke="#e0e0e0" stroke-width="1.5" fill="#0a0a0a">
+        <path d="M300 392 C 320 392, 330 406, 326 424 C 323 438, 312 446, 300 446 C 288 446, 277 438, 274 424 C 270 406, 280 392, 300 392 Z" />
+        <circle cx="300" cy="414" r="5.2" fill="#0a0a0a" stroke="#f0f0f0" stroke-width="1.2" />
+        <path d="M297.2 417 L302.8 417 L306.2 436 L293.8 436 Z" fill="#0a0a0a" stroke="#f0f0f0" stroke-width="1.2" />
+      </g>
+
+      <!-- Pencil key on a small ring, right of the safe. -->
+      <g filter="url(#sketch)" stroke="#c8c8c8" stroke-width="1.6" fill="none">
+        <circle cx="530" cy="492" r="13" stroke="#8a8a8a" stroke-width="1.5" />
+        <circle cx="530" cy="482" r="9" fill="#0f0f0f" />
+        <circle cx="530" cy="482" r="3.2" fill="#0a0a0a" />
+        <path d="M530 491 L530 536 L544 536 L544 526 L534 526 M530 536 L530 544 M524 536 L530 536" />
+        <path d="M536 536 L536 540 M541 536 L541 542" stroke-width="1.2" />
+        <path d="M524 482 C 514 476, 510 466, 510 456" stroke="#dc1f3a" stroke-width="1.1" />
+      </g>
+
+      <!-- Severed cable: no outbound network. -->
+      <g filter="url(#sketch)" stroke="#b8b8b8" stroke-width="1.5" fill="none">
+        <path d="M160 514 C 184 504, 204 512, 218 496 C 230 482, 250 486, 258 472" />
+        <path d="M160 520 C 188 512, 208 520, 222 504 C 234 490, 252 494, 262 480" stroke="#7a7a7a" stroke-width="1.1" />
+        <path d="M258 468 l10 10 M268 468 l-10 10" stroke="#ff4258" stroke-width="1.8" />
+      </g>
+
+      <rect width="600" height="600" fill="url(#grain)" pointer-events="none" />
+    </svg>
+  </div>
+  <p class="seal-visual-caption">
+    <b>sealed object.</b> A hand-hatched steel door with one dial, one keyhole and no cable to the
+    outside.
+  </p>
+  <button type="button" class="replay-btn" data-replay-drop>↻ replay dial</button>
+</div>

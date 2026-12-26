@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://blood-vault.pages.dev/sitemap-index.xml

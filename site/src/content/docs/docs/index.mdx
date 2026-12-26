@@ -1,0 +1,45 @@
+---
+title: "Vault documentation"
+description: "Learn Vault, a local-first command line secrets manager written in Blood: one encrypted SQLite file with no network, no sync, and no telemetry at all."
+template: doc
+---
+
+import { Aside, Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Vault is a local-first command line secrets manager written in Blood. It stores projects, environments, and encrypted secret values in one SQLite file on your machine, unlocked with a master password. There is no server, no sync, no Postgres, and no network capability in any workspace package.
+
+<Aside type="danger" title="Pre-alpha software">
+Vault 0.1.0 is pre-alpha. The Blood toolchain and its official crypto and SQLite libraries are pre-alpha and unaudited. Treat Vault as a local developer tool, not a production security boundary.
+</Aside>
+
+## What Vault does
+
+- Creates projects with `development`, `staging`, and `production` environments, and stores each secret encrypted with AES-256-GCM under an Argon2id-derived key.
+- Keeps a version history for every secret, in the same byte-compatible format as the Go-era Vault.
+- Masks secret values by default. Only `vault get --show` reveals a value on standard output; `vault run` injects values into a child process environment.
+- Imports and exports plaintext env, JSON, and YAML files, with masking warnings and atomic writes.
+- Searches secret metadata through SQLite FTS5 without decrypting values.
+- Makes consistent local SQLite snapshots with `vault backup` and restores them with `vault restore`.
+- Caches unlock keys in the macOS login Keychain with optional Touch ID.
+
+## Core principles
+
+1. **Local first.** The vault file is the product. No account, server, or network call is required.
+2. **Safe defaults.** Values are masked unless you ask for them. Passwords never echo. Errors and logs never contain secret values.
+3. **Compatible by design.** Schema version 1 databases and encrypted values from Go Vault open without migration or re-encryption.
+4. **Predictable CLI.** One strict parser, stable aliases, and exit codes `0` for success, `1` for runtime errors, and `2` for usage errors.
+5. **Human output, scriptable output.** Terminal text is sanitized; JSON and file formats keep stable field names without ANSI codes.
+6. **No hidden state.** Backups, imports, and exports are explicit local files, and exports warn when they contain plaintext.
+
+## Quick links
+
+<CardGrid>
+  <LinkCard title="Installation" href="/docs/start/installation" description="Install a prebuilt binary or build from source with Blood 0.0.22." />
+  <LinkCard title="Quick start" href="/docs/start/quickstart" description="Initialize a vault and run the core secret commands in a few minutes." />
+  <LinkCard title="Command reference" href="/docs/reference/commands" description="Every command, option, alias, and behavior in one place." />
+  <LinkCard title="Security model" href="/docs/internals/security" description="Crypto formats, masking, Keychain caching, and what Vault does not protect." />
+</CardGrid>
+
+## New to Vault?
+
+Start with [Installation](/docs/start/installation), then follow [Quick start](/docs/start/quickstart) and [Your first vault](/docs/start/first-vault). If you are moving an existing Go Vault database, read [Upgrading from Go Vault](/docs/upgrading).

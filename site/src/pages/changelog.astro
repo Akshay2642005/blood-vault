@@ -1,0 +1,70 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0';
+---
+
+<SiteLayout
+  title="Changelog"
+  description="Vault release history. v0.1.0 is the first Blood-native release of the local-first secrets manager."
+>
+  <section class="page-hero">
+    <div class="shell">
+      <p class="eyebrow">Changelog</p>
+      <h1>Release history.</h1>
+      <p class="lede">
+        Vault is pre-1.0. Each release is tagged, built in CI on Linux x86_64 and macOS
+        arm64, checksummed, and published on GitHub.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 24px">
+    <div class="shell">
+      <article class="panel" style="padding: 28px; margin-bottom: 24px">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; justify-content: space-between">
+          <h2 style="margin: 0; font-family: var(--serif); font-size: 36px">v0.1.0</h2>
+          <p class="eyebrow" style="margin: 0">2026-12-26 · first release</p>
+        </div>
+        <p style="margin-top: 14px; color: var(--ink-2)">
+          The first Blood-native release of Vault: a local secrets manager in one SQLite
+          file, with no network, sync, or server components.
+        </p>
+
+        <h3 style="margin-top: 26px">Added</h3>
+        <ul class="honest" style="margin-top: 10px">
+          <li><b>Blood workspace.</b> Nine packages under <code>packages/</code> — domain, crypto, config, auth, store, sqlite, ui, cli, vault — on pinned Blood toolchain <code>0.0.22</code>.</li>
+          <li><b>Local SQLite vault.</b> Projects, environments, secret versions, metadata search with FTS5, and SQL migrations read at runtime.</li>
+          <li><b>Encrypted storage.</b> Argon2id derivation and AES-256-GCM envelopes, with schema version 1 compatibility preserved.</li>
+          <li><b>Full command set.</b> <code>init</code>, <code>register</code>, <code>unlock</code>, <code>lock</code>, projects, secrets, versioning, rotation, search, diff, dashboard, export/import, <code>run</code>, backup/restore and shell completion.</li>
+          <li><b>Keychain and Touch ID.</b> Session caching in the macOS login Keychain, a compiled Touch ID helper, and password fallback with <code>VAULT_NO_KEYCHAIN</code> / <code>VAULT_NO_TOUCH_ID</code> switches.</li>
+          <li><b>Terminal UI.</b> Pure string renderers with masking by default; values appear only via <code>get --show</code> or the child environment of <code>run</code>.</li>
+          <li><b>Installer and releases.</b> <code>install.sh</code> for Linux x86_64 and macOS arm64, <code>SHA256SUMS</code>, and GitHub release archives.</li>
+          <li><b>Automation.</b> Build, security, release and package change-detection workflows, <code>blood-lint.json</code>, and a smoke test script.</li>
+        </ul>
+
+        <h3 style="margin-top: 26px">Compatibility</h3>
+        <ul class="honest" style="margin-top: 10px">
+          <li>Existing Go-era vault databases open without a migration step. Schema version 1, Argon2id parameters, the AES-256-GCM envelope, checksums and export shapes are preserved.</li>
+          <li>Legacy flat config keys <code>storage.type</code> and <code>storage.path</code> still override the primary path. Old sync and Postgres keys are ignored.</li>
+        </ul>
+
+        <h3 style="margin-top: 26px">Notes</h3>
+        <ul class="honest" style="margin-top: 10px">
+          <li>Blood crypto libraries are pre-alpha and unaudited. Treat Vault as a local development tool, not a production security boundary.</li>
+          <li>Prebuilt archives support Linux x86_64 and macOS arm64 only. macOS Intel and other targets build from source.</li>
+        </ul>
+
+        <p style="margin-top: 24px">
+          <a class="btn btn-primary" href={release} rel="noopener">Release v0.1.0 on GitHub</a>
+          <a class="btn" href="/artifacts">Artifacts &amp; checksums</a>
+        </p>
+      </article>
+
+      <p style="color: var(--muted); font-size: 14px">
+        Earlier history is the initial Go-era repository, which Vault replaced with the Blood
+        port. Release notes are also generated on GitHub for every tag.
+      </p>
+    </div>
+  </section>
+</SiteLayout>

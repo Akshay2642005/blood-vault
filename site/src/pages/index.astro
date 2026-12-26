@@ -1,0 +1,582 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import SealArtifact from '../components/SealArtifact.astro';
+
+const repo = 'https://github.com/Akshay2642005/blood-vault';
+const release = `${repo}/releases/tag/v0.1.0`;
+const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
+---
+
+<SiteLayout
+  title="Vault — local secrets, written in Blood"
+  description="Vault is a local-first secrets manager written in Blood. Projects, environments and encrypted secrets in one SQLite file. No network, no sync, no telemetry."
+>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="shell">
+      <div class="hero-grid">
+        <div class="hero-main">
+          <a class="hero-logo" href="/" aria-label="Vault home">
+        <img src="/brand/mark.svg" alt="" width="92" height="112" />
+        <span id="hero-title">vault</span>
+      </a>
+      <div class="hero-copy">
+        <p class="hero-lead">
+          A <span class="hl">local-first</span> secrets manager written in <span class="hl">Blood</span>.
+          Projects, environments and encrypted secrets live in one SQLite file — no server, no sync,
+          no telemetry.
+        </p>
+        <p class="hero-sub">
+          Fast native binary. A readable Blood codebase. A terminal you already trust.
+        </p>
+        <div class="hero-install">
+          <p class="install-label">terminal</p>
+          <div class="install-box">
+            <div class="cmd-row">
+              <code>$ {install}</code>
+              <button
+                class="copy-btn"
+                type="button"
+                data-copy={install}
+                aria-label="Copy install command"
+              >
+                <span data-copy-label>copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/docs/start/installation">install Vault</a>
+          <a class="btn" href="/docs">read the docs</a>
+          <a class="btn" href={repo}>source on GitHub</a>
+        </div>
+        <p class="hero-note">
+          <strong>pre-alpha cryptography.</strong> Vault is a local developer tool, not a production
+          security boundary. Blood crypto libraries are unaudited.
+        </p>
+          <p class="hero-facts">
+            one SQLite file <span>·</span> zero network calls <span>·</span> 9 Blood packages
+            <span>·</span> 39 tests passing
+          </p>
+          </div>
+        </div>
+        <SealArtifact />
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="sealing" aria-labelledby="sealing-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="sealing-title"><span class="band-num">01 /</span> how a secret is sealed</h2>
+        <p class="band-note">
+          What happens when you run <code>vault set</code>. Five steps, all inside the local process
+          — there is no server hop.
+        </p>
+      </aside>
+      <div class="band-body">
+        <p class="band-intro">
+          Plaintext arrives, is masked by default, is sealed with authenticated encryption under a
+          key derived from your master password, and lands in one SQLite row.
+        </p>
+        <div class="seal-stage" data-seal>
+            <div class="seal-top">
+              <div class="seal-progress" role="group" aria-label="Sealing steps">
+                <button type="button" data-seal-dot class="is-on is-current">input</button>
+                <button type="button" data-seal-dot>mask</button>
+                <button type="button" data-seal-dot>argon2id</button>
+                <button type="button" data-seal-dot>aes-256-gcm</button>
+                <button type="button" data-seal-dot>sqlite</button>
+              </div>
+              <span class="seal-count" data-seal-count>01 / 05</span>
+            </div>
+
+            <div class="seal-content">
+              <div class="seal-step" data-seal-step>
+                <span class="seal-step-no">01</span>
+                <div class="seal-step-main">
+                  <div class="seal-token">
+                    <span class="tag">INPUT</span>
+                    <code>sk_live_example</code>
+                  </div>
+                  <p class="seal-detail">
+                    A value arrives as an argument, on stdin or through an import. It stays in
+                    process memory only as long as this command runs.
+                  </p>
+                  <pre class="seal-notes"><span class="r">#</span> plaintext is never written to disk
+$ vault set myapp/development/API_KEY --type api_key</pre>
+                </div>
+              </div>
+
+              <div class="seal-step" data-seal-step hidden>
+                <span class="seal-step-no">02</span>
+                <div class="seal-step-main">
+                  <div class="seal-token">
+                    <span class="tag">SHOWN BY DEFAULT</span>
+                    <code>**********</code>
+                  </div>
+                  <p class="seal-detail">
+                    <code>get</code>, <code>list</code>, <code>search</code> and
+                    <code>show</code> print metadata and mask every value with ten asterisks.
+                    Only <code>get --show</code> or a <code>run</code> child environment reveals it.
+                  </p>
+                  <pre class="seal-notes">$ vault get myapp/development/API_KEY
+Key: API_KEY
+Type: api_key
+Version: 1
+
+Value: <span class="r">**********</span></pre>
+                </div>
+              </div>
+
+              <div class="seal-step" data-seal-step hidden>
+                <span class="seal-step-no">03</span>
+                <div class="seal-step-main">
+                  <div class="seal-token">
+                    <span class="tag">ARGON2ID</span>
+                    <code>master password → key</code>
+                  </div>
+                  <p class="seal-detail">
+                    The master password is never stored. Argon2id derives the key that wraps the
+                    vault, and the prompt does not echo. There is no password file and no recovery
+                    backdoor.
+                  </p>
+                  <pre class="seal-notes"><span class="r">#</span> memory-hard key derivation, local only
+master password ──▶ argon2id ──▶ vault key</pre>
+                </div>
+              </div>
+
+              <div class="seal-step" data-seal-step hidden>
+                <span class="seal-step-no">04</span>
+                <div class="seal-step-main">
+                  <div class="seal-token">
+                    <span class="tag">AES-256-GCM</span>
+                    <code>nonce ‖ ciphertext ‖ tag</code>
+                  </div>
+                  <p class="seal-detail">
+                    Every value is sealed with authenticated encryption and a fresh nonce per
+                    write. The tag rejects tampered rows before they can reach the terminal UI.
+                  </p>
+                  <pre class="seal-notes">nonce        ciphertext        tag
+16 bytes     variable          16 bytes
+<span class="r">#</span> tamper → authentication failure, no plaintext</pre>
+                </div>
+              </div>
+
+              <div class="seal-step" data-seal-step hidden>
+                <span class="seal-step-no">05</span>
+                <div class="seal-step-main">
+                  <div class="seal-token">
+                    <span class="tag">SQLITE · FTS5</span>
+                    <code>~/.local/share/vault/vault.db</code>
+                  </div>
+                  <p class="seal-detail">
+                    One SQLite file holds projects, environments, versions and searchable metadata.
+                    Migrations sit beside the installed binary and run on open. The schema stays
+                    compatible with Go-era vault files.
+                  </p>
+                  <pre class="seal-notes">migrations/0001_schema.sql
+migrations/0002_search.sql
+<span class="r">#</span> no PostgreSQL, no sync tables, no network</pre>
+                </div>
+              </div>
+            </div>
+
+            <div class="seal-controls">
+              <div class="seal-buttons">
+                <button type="button" data-seal-prev disabled>← previous</button>
+                <button type="button" data-seal-next>next →</button>
+              </div>
+            </div>
+
+            <div class="seal-footnotes">
+              <div>
+                <p class="eyebrow">all local, by construction</p>
+                <p>
+                  No HTTP client sits in the dependency tree. Every step above runs in the same
+                  process that opened the SQLite file.
+                </p>
+              </div>
+              <div>
+                <p class="eyebrow">schematic, not a browser vault</p>
+                <p>
+                  This page explains the real format; the vault runs only in your terminal. Nothing
+                  is sealed in this browser tab.
+                </p>
+              </div>
+            </div>
+          </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="film" aria-labelledby="film-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="film-title"><span class="band-num">02 /</span> a vault in seven commands</h2>
+        <p class="band-note">
+          Create a vault, store a secret, read it back, rotate it, export a masked env file,
+          inspect a child environment, and take a backup. Every output string below comes
+          from the Vault terminal renderer.
+        </p>
+      </aside>
+      <div class="band-body">
+        <div class="film" data-film>
+          <div class="film-steps" role="tablist" aria-label="Command walkthrough">
+            <button type="button" data-film-step aria-current="step"><span class="num">01</span> init</button>
+            <button type="button" data-film-step><span class="num">02</span> set</button>
+            <button type="button" data-film-step><span class="num">03</span> get</button>
+            <button type="button" data-film-step><span class="num">04</span> rotate</button>
+            <button type="button" data-film-step><span class="num">05</span> export</button>
+            <button type="button" data-film-step><span class="num">06</span> run</button>
+            <button type="button" data-film-step><span class="num">07</span> backup</button>
+          </div>
+          <div class="terminal">
+            <div class="bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>vault — zsh</span>
+            </div>
+            <div class="term-body">
+              <div data-film-scene>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault init</span></div>
+                <div class="term-line dim">Master password: ********</div>
+                <div class="term-line dim">Confirm password: ********</div>
+                <div class="term-line ok">Vault initialized successfully</div>
+                <div class="term-line dim">  keys cached in the macOS login Keychain</div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault project create myapp</span></div>
+                <div class="term-line ok">✓ Project created: myapp</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api</span></div>
+                <div class="term-line ok">✓ Secret created: myapp/development/API_KEY</div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault get myapp/development/API_KEY</span></div>
+                <div class="term-line label">Key: API_KEY</div>
+                <div class="term-line">Type: api_key</div>
+                <div class="term-line">Version: 1</div>
+                <div class="term-line dim">Created: 2026-12-26T10:00:00Z</div>
+                <div class="term-line dim">Updated: 2026-12-26T10:00:00Z</div>
+                <div class="term-line">Tags: backend, api</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line">Value: <span class="redact">sk_live_example</span></div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault rotate myapp/development/API_KEY --length 32</span></div>
+                <div class="term-line ok">✓ Secret rotated: myapp/development/API_KEY (version 2)</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault get myapp/development/API_KEY --show</span></div>
+                <div class="term-line label">Key: API_KEY</div>
+                <div class="term-line">Version: 2</div>
+                <div class="term-line">Value: <span class="redact">new_value_returned_only_to_you</span></div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault export myapp/development -o secrets.env --mask</span></div>
+                <div class="term-line ok">✓ Exported 1 secrets to secrets.env</div>
+                <div class="term-line dim">  Note: Values are masked (********)</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line dim"># unmasked exports print a plaintext warning</div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault run myapp/development --dry-run -- sh -c 'echo hello'</span></div>
+                <div class="term-line">Dry run: 1 secrets would be injected into:</div>
+                <div class="term-line dim">  sh -c 'echo hello'</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line">Environment variables:</div>
+                <div class="term-line label">  API_KEY</div>
+              </div>
+
+              <div data-film-scene hidden>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault backup -o backup.db</span></div>
+                <div class="term-line ok">✓ Backup written to backup.db</div>
+                <div class="term-line blank">&nbsp;</div>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault lock</span></div>
+                <div class="term-line ok">Vault locked</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="film-foot">
+            <div class="film-controls">
+              <button type="button" data-film-prev disabled>← Prev</button>
+              <button type="button" data-film-next>Next →</button>
+            </div>
+            <p class="hint">Sample output. Values are illustrative; commands and formats are real.</p>
+            <button type="button" data-reveal-toggle aria-pressed="false">
+              <span data-reveal-label>Reveal value</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="architecture" aria-labelledby="architecture-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="architecture-title"><span class="band-num">03 /</span> nine packages, one sealed box</h2>
+        <p class="band-note">
+          Capabilities are explicit. Pure packages have none; only the binary composes live
+          layers. Select a node to see what it owns.
+        </p>
+      </aside>
+      <div class="band-body">
+        <div class="arch" data-arch>
+          <div class="panel arch-map">
+            <div class="arch-pulse" aria-hidden="true"></div>
+            <div class="arch-canvas">
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="domain · pure"
+                data-name="vault.domain"
+                data-desc="Models, validators and environment aliases. Pure data rules with zero capabilities, reused by every layer above it."
+                data-caps="caps: []"
+                data-doc="/docs/internals/architecture">
+                <span class="name">domain</span>
+                <span class="role">models · rules</span>
+                <span class="caps">no caps</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="crypto · primitive"
+                data-name="vault.crypto"
+                data-desc="Argon2id, AES-256-GCM and SHA-256 helpers. The only capability it asks for is randomness."
+                data-caps="caps: [.Random]"
+                data-doc="/docs/internals/security">
+                <span class="name">crypto</span>
+                <span class="role">argon2 · gcm</span>
+                <span class="caps">.Random</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="config · local files"
+                data-name="vault.config"
+                data-desc="Loads ~/.config/vault/config.yaml, including the primary and backup SQLite paths. Legacy flat keys still work; sync and Postgres keys are ignored."
+                data-caps="caps: [.Fs, .Env]"
+                data-doc="/docs/reference/configuration">
+                <span class="name">config</span>
+                <span class="role">yaml · paths</span>
+                <span class="caps">Fs · Env</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="auth · local identity"
+                data-name="vault.auth"
+                data-desc="Password rules, hidden prompts, the macOS Keychain session cache and the Touch ID helper. Password fallback stays available."
+                data-caps="caps: [.Stdio, .Tty, .Process, .Env, .Fs]"
+                data-doc="/docs/guides/unlock-and-keychain">
+                <span class="name">auth</span>
+                <span class="role">keychain · prompts</span>
+                <span class="caps">Tty · Process</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="store · repository"
+                data-name="vault.store"
+                data-desc="All SQL lives here: migrations loaded in filename order, secret versions, FTS5 search and masked exports. Schema version 1 stays compatible."
+                data-caps="caps: [.Clock, .Random, .Fs]"
+                data-doc="/docs/internals/architecture">
+                <span class="name">store</span>
+                <span class="role">sql · versions</span>
+                <span class="caps">Clock · Fs</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="sqlite · backup"
+                data-name="vault.sqlite"
+                data-desc="Backup and restore helpers built on SQLite. Backups are consistent copies and preserve file permissions where supported."
+                data-caps="caps: [.Clock, .Random, .Fs, .Stdio]"
+                data-doc="/docs/guides/backup-and-restore">
+                <span class="name">sqlite</span>
+                <span class="role">backup · restore</span>
+                <span class="caps">Fs · Clock</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="ui · pure renderer"
+                data-name="vault.ui"
+                data-desc="Pure terminal string builders for secrets, lists, search, diffs, imports and dashboards. Every untrusted field is sanitized; values stay masked."
+                data-caps="caps: []"
+                data-doc="/docs/internals/architecture">
+                <span class="name">ui</span>
+                <span class="role">terminal render</span>
+                <span class="caps">no caps</span>
+              </button>
+              <button type="button" class="arch-node" data-arch-node
+                data-kind="cli · commands"
+                data-name="vault.cli"
+                data-desc="The parser, command dispatch, transfer formats (env, JSON, YAML) and the run command. Commands call store operations and UI renderers, never SQL."
+                data-caps="caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Tty, .Process, .Scheduler]"
+                data-doc="/docs/reference/commands">
+                <span class="name">cli</span>
+                <span class="role">parse · run</span>
+                <span class="caps">OS caps</span>
+              </button>
+              <button type="button" class="arch-node entry" data-arch-node style="grid-column: 1 / -1"
+                data-kind="vault · binary"
+                data-name="vault (main)"
+                data-desc="The only package that composes live layers: config, auth, store and CLI. Resolves migrations from the repo, the installed share directory, or VAULT_MIGRATIONS_DIR."
+                data-caps="entrypoint · composes live layers"
+                data-doc="/docs/internals/architecture">
+                <span class="name">vault</span>
+                <span class="role">binary entrypoint · live layer wiring</span>
+                <span class="caps">wires everything</span>
+              </button>
+            </div>
+          </div>
+
+          <aside class="panel arch-panel">
+            <div class="arch-detail">
+              <span class="kind" data-arch-kind>domain · pure</span>
+              <h3 data-arch-name>vault.domain</h3>
+              <p data-arch-desc>
+                Models, validators and environment aliases. Pure data rules with zero
+                capabilities, reused by every layer above it.
+              </p>
+              <code data-arch-caps>caps: []</code>
+              <a class="btn" data-arch-doc href="/docs/internals/architecture">Read architecture</a>
+            </div>
+            <div class="arch-legend">
+              <div><b>Outbound network</b><span>none — no HTTP client in the dependency tree</span></div>
+              <div><b>Storage</b><span>one SQLite file plus migrations</span></div>
+              <div><b>Secrets boundary</b><span>masked by default; --show or run child env only</span></div>
+              <div><b>Unlock cache</b><span>macOS login Keychain until vault lock</span></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="docs" aria-labelledby="docs-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="docs-title"><span class="band-num">04 /</span> everything is written down</h2>
+        <p class="band-note">
+          Installation, workflows, every command and flag, configuration, exit codes, the
+          architecture, compatibility with Go-era vaults, and honest limitations.
+        </p>
+      </aside>
+      <div class="band-body">
+        <div class="card-grid">
+          <a class="card" href="/docs/start/installation">
+            <span class="eyebrow">Start</span>
+            <h3>Installation</h3>
+            <p>One curl command for Linux x86_64 and macOS arm64, release archive checks, PATH notes, and building from source.</p>
+          </a>
+          <a class="card" href="/docs/start/quickstart">
+            <span class="eyebrow">Start</span>
+            <h3>Quick start</h3>
+            <p>Initialize a vault, register it on a machine, create a project, store and read your first secret.</p>
+          </a>
+          <a class="card" href="/docs/reference/commands">
+            <span class="eyebrow">Reference</span>
+            <h3>Command reference</h3>
+            <p>All twenty commands, their options, aliases, output shapes, and exit codes — sourced from the CLI spec.</p>
+          </a>
+          <a class="card" href="/docs/guides/unlock-and-keychain">
+            <span class="eyebrow">Guide</span>
+            <h3>Unlock &amp; Keychain</h3>
+            <p>Touch ID, password fallback, session caching, <code>lock --forget</code>, and how coding agents use an unlocked vault.</p>
+          </a>
+          <a class="card" href="/docs/internals/architecture">
+            <span class="eyebrow">Internals</span>
+            <h3>Architecture</h3>
+            <p>The nine workspace packages, data and control flow, storage and crypto layout, and the module depth rules.</p>
+          </a>
+          <a class="card" href="/docs/internals/compatibility">
+            <span class="eyebrow">Internals</span>
+            <h3>Compatibility</h3>
+            <p>Why existing Go-era vault files open without a migration step, and what is frozen in schema version 1.</p>
+          </a>
+        </div>
+        <div class="docs-more">
+          <a class="btn" href="/docs">Browse all documentation</a>
+          <a class="btn" href="/llms.txt">llms.txt for agents</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="artifacts" aria-labelledby="artifacts-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="artifacts-title"><span class="band-num">05 /</span> v0.1.0, built for two targets</h2>
+        <p class="band-note">
+          Each archive contains the <code>vault</code> binary, the installer, the README and
+          migrations. Every release ships <code>SHA256SUMS</code>.
+        </p>
+      </aside>
+      <div class="band-body">
+        <div class="artifact-grid">
+          <div class="panel" style="padding: 0">
+            <p class="eyebrow">Linux · x86_64</p>
+            <h3 style="font-family: var(--font); font-size: 16px; margin: 8px 0 12px">blood-vault-linux-x86_64.tar.gz</h3>
+            <p class="hash">eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3</p>
+            <a class="btn" href={`${release}`} rel="noopener">Download from GitHub</a>
+          </div>
+          <div class="panel" style="padding: 0">
+            <p class="eyebrow">macOS · Apple Silicon</p>
+            <h3 style="font-family: var(--font); font-size: 16px; margin: 8px 0 12px">blood-vault-darwin-arm64.tar.gz</h3>
+            <p class="hash">533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd</p>
+            <a class="btn" href={`${release}`} rel="noopener">Download from GitHub</a>
+          </div>
+        </div>
+        <p style="margin-top: 24px; color: var(--muted)">
+          macOS Intel is not supported for prebuilt binaries: there is no prebuilt Blood
+          toolchain for Darwin x86_64. <a href="/artifacts">See the artifacts page</a> for
+          manifests, checksum details and the build-from-source path.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="honest" aria-labelledby="honest-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="honest-title"><span class="band-num">06 /</span> what vault refuses to do</h2>
+        <p class="band-note">A secrets tool is defined as much by what it omits. Vault omits the whole network.</p>
+      </aside>
+      <div class="band-body">
+          <ul class="honest">
+            <li><b>No Postgres. No server process.</b> SQLite is the only storage backend.</li>
+            <li><b>No sync, accounts, or telemetry.</b> Nothing leaves the machine.</li>
+            <li><b>No daemon.</b> Unlock caches a key in the Keychain until <code>vault lock</code>.</li>
+            <li><b>No browser vault.</b> This site documents Vault; it never asks for a real secret.</li>
+            <li><b>No production promises.</b> Blood crypto libraries are pre-alpha and unaudited.</li>
+          </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="start" aria-labelledby="start-title">
+    <div class="shell band-grid">
+      <aside class="band-rail">
+        <h2 id="start-title"><span class="band-num">07 /</span> start with one file</h2>
+        <p class="band-note">One binary, one SQLite file, one command.</p>
+      </aside>
+      <div class="band-body">
+        <div class="cta-band">
+          <p>
+            Install the binary, run <code>vault init</code>, and keep every secret in a SQLite
+            file you can copy, back up and read with tools you already have.
+          </p>
+          <div class="install-box plain">
+            <div class="bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>install · v0.1.0</span>
+            </div>
+            <div class="cmd-row">
+              <code>{install}</code>
+              <button type="button" class="copy-btn" data-copy={install} aria-label="Copy install command">
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="/install">Install guide</a>
+            <a class="btn" href="/docs/start/quickstart">Quick start</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</SiteLayout>

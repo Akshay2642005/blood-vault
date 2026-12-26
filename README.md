@@ -2,6 +2,8 @@
 
 Vault is a local secrets manager written in Blood. It stores projects, environments, and encrypted secrets in one SQLite file, with optional local SQLite backup and restore. It has no network, sync, or Postgres features.
 
+Website and documentation: https://blood-vault.pages.dev — [install guide](https://blood-vault.pages.dev/install), [documentation](https://blood-vault.pages.dev/docs), [artifacts](https://blood-vault.pages.dev/artifacts), [changelog](https://blood-vault.pages.dev/changelog).
+
 ## Requirements
 
 - Blood toolchain pinned by `workspace.blood` at `0.0.22`
@@ -13,7 +15,7 @@ Vault is a local secrets manager written in Blood. It stores projects, environme
 Use the install script from a release web host or a GitHub raw URL:
 
 ```sh
-curl -fsSL https://blood-vault.vercel.app/install | sh
+curl -fsSL https://blood-vault.pages.dev/install | sh
 ```
 
 or:

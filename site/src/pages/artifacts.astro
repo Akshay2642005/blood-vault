@@ -1,0 +1,210 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const repo = 'https://github.com/Akshay2642005/blood-vault';
+const release = `${repo}/releases/tag/v0.1.0`;
+const download = `${repo}/releases/download/v0.1.0`;
+---
+
+<SiteLayout
+  title="Artifacts"
+  description="Vault v0.1.0 release artifacts: Linux x86_64 and macOS arm64 archives, SHA256SUMS, archive contents, brand assets, and verification commands."
+>
+  <section class="page-hero">
+    <div class="shell">
+      <p class="eyebrow">Artifacts · v0.1.0</p>
+      <h1>Small archives, exact hashes.</h1>
+      <p class="lede">
+        Every release is built by CI on the target platform, packaged with the installer,
+        README and migrations, and published with a <code>SHA256SUMS</code> file. Verify
+        before you run.
+      </p>
+      <div class="hero-actions" style="margin-top: 22px">
+        <a class="btn btn-primary" href={release} rel="noopener">Open the GitHub release</a>
+        <a class="btn" href="/changelog">Read the changelog</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 24px">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Release files</p>
+          <h2>v0.1.0.</h2>
+        </div>
+        <p>
+          Two platform archives, one checksum file, and the installer script. macOS Intel is
+          not built because Blood has no prebuilt Darwin x86_64 toolchain.
+        </p>
+      </div>
+
+      <div class="artifact-table">
+        <table>
+          <thead>
+            <tr><th>Asset</th><th>Target</th><th>Approx. size</th><th>SHA-256</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href={`${download}/blood-vault-linux-x86_64.tar.gz`}><code>blood-vault-linux-x86_64.tar.gz</code></a></td>
+              <td><code>linux-x86_64</code></td>
+              <td>3.0 MB</td>
+              <td><span class="hash">eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3</span></td>
+            </tr>
+            <tr>
+              <td><a href={`${download}/blood-vault-darwin-arm64.tar.gz`}><code>blood-vault-darwin-arm64.tar.gz</code></a></td>
+              <td><code>darwin-arm64</code></td>
+              <td>2.9 MB</td>
+              <td><span class="hash">533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd</span></td>
+            </tr>
+            <tr>
+              <td><a href={`${download}/SHA256SUMS`}><code>SHA256SUMS</code></a></td>
+              <td>all</td>
+              <td>196 B</td>
+              <td>Checksums for both archives</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="artifact-grid" style="margin-top: 28px">
+        <div class="panel" style="padding: 24px">
+          <p class="eyebrow">Verify on Linux</p>
+          <pre style="margin-top: 12px"><code>curl -fsSLO {download}/SHA256SUMS
+curl -fsSLO {download}/blood-vault-linux-x86_64.tar.gz
+sha256sum -c SHA256SUMS</code></pre>
+        </div>
+        <div class="panel" style="padding: 24px">
+          <p class="eyebrow">Verify on macOS</p>
+          <pre style="margin-top: 12px"><code>curl -fsSLO {download}/SHA256SUMS
+curl -fsSLO {download}/blood-vault-darwin-arm64.tar.gz
+shasum -a 256 -c SHA256SUMS</code></pre>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top: 24px">
+        <strong>Installer script hash.</strong> The current <code>main</code> version of
+        <code>install.sh</code> has SHA-256
+        <span class="hash">c57f17a90cd501ed50d20f8736fba3e19377ac8b98f6958632d1ecbcd7fabacb</span>.
+        This is informational: <code>install.sh</code> is not one of the release assets in
+        <code>SHA256SUMS</code>, because the script itself fetches and verifies the archives.
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Archive contents</p>
+          <h2>What is inside.</h2>
+        </div>
+        <p>
+          Both platform archives carry the same layout. The installer and README ship along
+          for offline reference.
+        </p>
+      </div>
+
+      <div class="tabs" data-tab-group role="tablist" aria-label="Archive platform">
+        <button type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="true" tabindex="0">Linux x86_64</button>
+        <button type="button" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="false" tabindex="-1">macOS arm64</button>
+      </div>
+
+      <div class="panel" style="padding: 24px; border-top: 0">
+        <div id="panel-linux" role="tabpanel" aria-labelledby="tab-linux">
+          <pre><code>vault
+install.sh
+README.md
+migrations/0001_schema.sql
+migrations/0002_search.sql</code></pre>
+          <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
+            Archive: <code>blood-vault-linux-x86_64.tar.gz</code> · built on
+            <code>ubuntu-24.04</code>.
+          </p>
+        </div>
+        <div id="panel-macos" role="tabpanel" aria-labelledby="tab-macos" hidden>
+          <pre><code>vault
+install.sh
+README.md
+migrations/0001_schema.sql
+migrations/0002_search.sql</code></pre>
+          <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
+            Archive: <code>blood-vault-darwin-arm64.tar.gz</code> · built on
+            <code>macos-15</code> (Apple Silicon).
+          </p>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top: 24px">
+        <strong>Where files land.</strong> The installer places the binary at
+        <code>~/.local/bin/vault</code> and replaces migrations at
+        <code>~/.local/share/vault/migrations</code>. At runtime Vault resolves migrations
+        from the repo <code>migrations/</code> directory, the installed share directory, or
+        <code>VAULT_MIGRATIONS_DIR</code>.
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Brand &amp; machine-readable</p>
+          <h2>Marks and text for reuse.</h2>
+        </div>
+        <p>
+          The blood-drop keyhole mark and the text for agents. All brand SVGs are original
+          to Vault.
+        </p>
+      </div>
+
+      <div class="card-grid">
+        <a class="card" href="/brand/mark.svg" download>
+          <span class="eyebrow">SVG</span>
+          <h3>Mark</h3>
+          <p>The drop and keyhole symbol with broken dial arcs. 64 × 64 viewBox.</p>
+        </a>
+        <a class="card" href="/brand/lockup.svg" download>
+          <span class="eyebrow">SVG</span>
+          <h3>Lockup</h3>
+          <p>Mark plus the <code>vault</code> wordmark on transparent ground.</p>
+        </a>
+        <a class="card" href="/favicon.svg" download>
+          <span class="eyebrow">SVG</span>
+          <h3>Favicon</h3>
+          <p>Small-size mark for browser tabs.</p>
+        </a>
+        <a class="card" href="/brand/og.png" download>
+          <span class="eyebrow">PNG · 1200×630</span>
+          <h3>Social card</h3>
+          <p>Open Graph and social preview image.</p>
+        </a>
+        <a class="card" href="/llms.txt">
+          <span class="eyebrow">Text</span>
+          <h3>llms.txt</h3>
+          <p>Concise, machine-readable project summary, install steps and documentation index for agents.</p>
+        </a>
+        <a class="card" href="/brand/apple-touch-icon.png" download>
+          <span class="eyebrow">PNG · 180×180</span>
+          <h3>Apple touch icon</h3>
+          <p>Home screen icon for iOS and iPadOS.</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="cta-band">
+        <p class="eyebrow">Install</p>
+        <h2>Take the archive, or run the installer.</h2>
+        <p>Both routes end at the same binary and migrations.</p>
+        <p style="margin-top: 18px">
+          <a class="btn btn-primary" href="/install">Install guide</a>
+          <a class="btn" href="/docs/start/installation">Installation docs</a>
+          <a class="btn" href={release} rel="noopener">GitHub release</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</SiteLayout>

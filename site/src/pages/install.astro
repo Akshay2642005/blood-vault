@@ -1,0 +1,288 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
+const installPinned = 'curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version 0.1.0';
+const installRaw = 'curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh';
+const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0';
+---
+
+<SiteLayout
+  title="Install Vault"
+  description="Install Vault on Linux x86_64 or macOS arm64 with one command. Checksums, manual archive install, PATH notes and building from source."
+>
+  <section class="page-hero">
+    <div class="shell">
+      <p class="eyebrow">Install · v0.1.0</p>
+      <h1>Install Vault.</h1>
+      <p class="lede">
+        Vault ships as a prebuilt native binary for <strong>Linux x86_64</strong> and
+        <strong>macOS arm64</strong>. The installer downloads the matching release tarball,
+        verifies <code>SHA256SUMS</code>, installs <code>vault</code> to
+        <code>~/.local/bin</code> and copies migrations to
+        <code>~/.local/share/vault/migrations</code>.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 24px">
+    <div class="shell">
+      <div class="install-box">
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>terminal</span>
+        </div>
+        <div class="cmd-row">
+          <code>{install}</code>
+          <button type="button" class="copy-btn" data-copy={install} aria-label="Copy install command">
+            <span data-copy-label>Copy</span>
+          </button>
+        </div>
+      </div>
+      <p style="margin-top: 14px; color: var(--muted); font-size: 14px">
+        <code>/install</code> negotiates by request: browsers receive this guide, while
+        <code>curl</code> and <code>wget</code> receive the raw shell script. If you want the
+        script explicitly, use
+        <a href="https://blood-vault.pages.dev/install.sh">/install.sh</a>.
+      </p>
+
+      <div style="margin-top: 36px" class="tabs" data-tab-group role="tablist" aria-label="Install methods">
+        <button type="button" role="tab" id="tab-curl" aria-controls="panel-curl" aria-selected="true" tabindex="0">curl | sh</button>
+        <button type="button" role="tab" id="tab-pinned" aria-controls="panel-pinned" aria-selected="false" tabindex="-1">Pin a version</button>
+        <button type="button" role="tab" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1">GitHub raw</button>
+        <button type="button" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1">Manual archive</button>
+      </div>
+
+      <div class="panel" style="padding: 24px; border-top: 0">
+        <div id="panel-curl" role="tabpanel" aria-labelledby="tab-curl">
+          <p>
+            The installer reads the latest release from the GitHub API, picks the archive for
+            your platform, downloads <code>SHA256SUMS</code> when available, checks the
+            archive, unpacks it and installs the binary and migrations.
+          </p>
+          <div class="install-box" style="margin-top: 14px">
+            <div class="cmd-row">
+              <code>{install}</code>
+              <button type="button" class="copy-btn" data-copy={install} aria-label="Copy install command">
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-pinned" role="tabpanel" aria-labelledby="tab-pinned" hidden>
+          <p>
+            Pin a release with <code>--version</code> or the <code>VAULT_VERSION</code>
+            environment variable. This is the recommended way to keep machines on the same
+            version.
+          </p>
+          <div class="install-box" style="margin-top: 14px">
+            <div class="cmd-row">
+              <code>{installPinned}</code>
+              <button type="button" class="copy-btn" data-copy={installPinned} aria-label="Copy pinned install command">
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </div>
+          <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
+            Or set the environment:
+            <code>VAULT_VERSION=0.1.0 curl -fsSL https://blood-vault.pages.dev/install | sh</code>
+          </p>
+        </div>
+
+        <div id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" hidden>
+          <p>
+            The installer is also served from the repository's raw URL. Both paths run the
+            same script from <code>main</code>.
+          </p>
+          <div class="install-box" style="margin-top: 14px">
+            <div class="cmd-row">
+              <code>{installRaw}</code>
+              <button type="button" class="copy-btn" data-copy={installRaw} aria-label="Copy raw install command">
+                <span data-copy-label>Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
+          <p>Download and verify the archive yourself if you prefer not to pipe a script.</p>
+          <pre style="margin-top: 14px; overflow: auto"><code>curl -fsSL {release.replace('/tag/', '/download/')}/blood-vault-linux-x86_64.tar.gz -O
+curl -fsSL {release.replace('/tag/', '/download/')}/SHA256SUMS -O
+sha256sum -c SHA256SUMS
+tar -xzf blood-vault-linux-x86_64.tar.gz
+install -m 0755 vault ~/.local/bin/vault
+mkdir -p ~/.local/share/vault
+cp -R migrations ~/.local/share/vault/migrations</code></pre>
+          <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
+            On macOS, replace the asset name with
+            <code>blood-vault-darwin-arm64.tar.gz</code> and use
+            <code>shasum -a 256 -c SHA256SUMS</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Platforms</p>
+          <h2>What can run <code>vault</code>.</h2>
+        </div>
+        <p>Prebuilt archives are produced by CI for exactly these two targets.</p>
+      </div>
+
+      <div class="artifact-table">
+        <table>
+          <thead>
+            <tr><th>Platform</th><th>Target</th><th>Archive</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Linux x86_64</td>
+              <td><code>linux-x86_64</code></td>
+              <td><code>blood-vault-linux-x86_64.tar.gz</code></td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td>macOS Apple Silicon</td>
+              <td><code>darwin-arm64</code></td>
+              <td><code>blood-vault-darwin-arm64.tar.gz</code></td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td>macOS Intel</td>
+              <td><code>darwin-x86_64</code></td>
+              <td>—</td>
+              <td>Not offered: Blood has no prebuilt Darwin x86_64 toolchain. Build from source on Apple Silicon or a supported host.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout" style="margin-top: 24px">
+        <strong>Running a prebuilt binary.</strong> You do not need Clang, Blood or a compiler
+        to run Vault. Those are only required to build it from source. The archive includes
+        <code>vault</code>, <code>install.sh</code>, <code>README.md</code> and
+        <code>migrations/</code>.
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Install script</p>
+          <h2>Options and environment.</h2>
+        </div>
+        <p>The installer is a small, readable shell script. These are all of its inputs.</p>
+      </div>
+
+      <div class="artifact-table">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Kind</th><th>Effect</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--version VERSION</code></td><td>Flag</td><td>Install a specific release instead of <code>latest</code>.</td></tr>
+            <tr><td><code>--help</code>, <code>-h</code></td><td>Flag</td><td>Print installer usage and environment names.</td></tr>
+            <tr><td><code>VAULT_VERSION</code></td><td>Env</td><td>Same as <code>--version</code>.</td></tr>
+            <tr><td><code>VAULT_INSTALL_DIR</code></td><td>Env</td><td>Binary destination. Default <code>~/.local/bin</code>.</td></tr>
+            <tr><td><code>VAULT_SHARE_DIR</code></td><td>Env</td><td>Migrations destination. Default <code>~/.local/share/vault</code>.</td></tr>
+            <tr><td><code>VAULT_REPO</code></td><td>Env</td><td>GitHub repository. Default <code>Akshay2642005/blood-vault</code>.</td></tr>
+            <tr><td><code>VAULT_DOWNLOAD_BASE</code></td><td>Env</td><td>Base URL for release assets, useful for a mirror.</td></tr>
+            <tr><td><code>VAULT_LOCAL_TARBALL</code></td><td>Env</td><td>Install from a local archive instead of downloading.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout" style="margin-top: 24px">
+        <strong>PATH.</strong> The installer prints a reminder if <code>~/.local/bin</code>
+        is not on your <code>PATH</code>. Add it in your shell profile:
+        <code>export PATH="$HOME/.local/bin:$PATH"</code>.
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">First run</p>
+          <h2>Initialize, register, verify.</h2>
+        </div>
+        <p>After the binary is on your PATH, create a vault or connect an existing one.</p>
+      </div>
+
+      <ol class="inline-steps">
+        <li>
+          <h3>Check the binary</h3>
+          <pre><code>vault --version
+vault --help</code></pre>
+          <p>The version should print <code>0.1.0</code>.</p>
+        </li>
+        <li>
+          <h3>Create a new vault, or register an existing one</h3>
+          <pre><code>vault init</code></pre>
+          <p>
+            If you already have a vault file on this machine, store its keys in the macOS
+            login Keychain instead:
+          </p>
+          <pre><code>vault register
+vault unlock
+vault lock</code></pre>
+        </li>
+        <li>
+          <h3>Store your first secret</h3>
+          <pre><code>vault project create myapp
+vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+vault get myapp/development/API_KEY</code></pre>
+          <p>
+            <code>get</code> masks the value as <code>**********</code>. Use
+            <code>get --show</code> only when you need the plaintext.
+          </p>
+        </li>
+      </ol>
+
+      <p style="margin-top: 24px">
+        <a class="btn btn-primary" href="/docs/start/quickstart">Continue with the quick start</a>
+        <a class="btn" href="/docs/start/installation">Full installation docs</a>
+        <a class="btn" href="/artifacts">Artifacts &amp; checksums</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 0">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">From source</p>
+          <h2>Build it with Blood.</h2>
+        </div>
+        <p>
+          Vault is a Blood workspace pinned to toolchain <code>0.0.22</code>. Building needs
+          Blood, Clang 16 or newer, and SQLite with FTS5 through <code>sql.sqlite</code>.
+        </p>
+      </div>
+
+      <pre><code># Install the pinned Blood toolchain (see anomalyco/blood)
+sh blood-install.sh --version 0.0.22
+
+git clone https://github.com/Akshay2642005/blood-vault.git
+cd blood-vault
+blood check
+blood test
+blood build vault.main -o ./vault
+./vault --help</code></pre>
+
+      <div class="callout" style="margin-top: 24px">
+        <strong>Development checks.</strong> <code>blood check</code>,
+        <code>blood test</code> (39 tests) and <code>blood lint</code> are the workspace
+        gates. <code>scripts/smoke.sh</code> exercises the built binary end to end.
+      </div>
+    </div>
+  </section>
+</SiteLayout>
