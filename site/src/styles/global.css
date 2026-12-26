@@ -950,9 +950,21 @@ a.hl:hover {
 }
 
 .seal-content {
+  display: grid;
   margin-top: 24px;
   padding: 26px 0 4px;
   min-height: 290px;
+}
+
+.seal-content > [data-seal-step] {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.seal-content > [data-seal-step][hidden] {
+  display: grid !important;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .seal-step {
