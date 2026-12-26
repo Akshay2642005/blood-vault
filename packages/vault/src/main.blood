@@ -4,6 +4,17 @@ pub fn version() -> str {
     "0.1.0".clone()
 }
 
+priv fn resolve_migrations_dir() -> str needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.Env.var("VAULT_MIGRATIONS_DIR") is .Some(value) { return value }
+    let local = "migrations/0001_schema.sql"
+    if (std.sys.Fs.exists(local.clone()) catch { _ => false }) { return "migrations".clone() }
+    if std.sys.Env.var("HOME") is .Some(home) {
+        let path = "${home}/.local/share/vault/migrations"
+        if (std.sys.Fs.exists("${path}/0001_schema.sql") catch { _ => false }) { return path }
+    }
+    "migrations".clone()
+}
+
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty, std.sys.Process, std.sys.Clock, std.sys.Random } {
     let args = std.os.args()
     if vault.cli.early_exit(args.clone()) is .Some(code) { return code }
@@ -25,8 +36,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty,
         std.sys.Stdio.eprintln("vault: only local SQLite storage is supported")
         return 1u8
     }
-    let env_dir = std.sys.Env.var("VAULT_MIGRATIONS_DIR")
-    let migrations_dir = env_dir ?? "migrations"
+    let migrations_dir = resolve_migrations_dir()
     let code = try {
         provide {
             std.sys.Clock.Live,
