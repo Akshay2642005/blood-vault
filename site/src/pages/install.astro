@@ -6,7 +6,7 @@ import releaseData from '../data/releases.json';
 const latest = releaseData.latest;
 const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
 const installPinned = `curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version ${latest.version}`;
-const installRaw = 'curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh';
+const installRaw = 'curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh | sh';
 const release = latest.htmlUrl;
 ---
 
@@ -162,7 +162,7 @@ cp -R migrations ~/.local/share/vault/migrations`} />
             <tr><td><code>VAULT_VERSION</code></td><td>Env</td><td>Same as <code>--version</code>.</td></tr>
             <tr><td><code>VAULT_INSTALL_DIR</code></td><td>Env</td><td>Binary destination. Default <code>~/.local/bin</code>.</td></tr>
             <tr><td><code>VAULT_SHARE_DIR</code></td><td>Env</td><td>Migrations destination. Default <code>~/.local/share/vault</code>.</td></tr>
-            <tr><td><code>VAULT_REPO</code></td><td>Env</td><td>GitHub repository. Default <code>Akshay2642005/blood-vault</code>.</td></tr>
+            <tr><td><code>VAULT_REPO</code></td><td>Env</td><td>GitHub repository. Default <code>Akshay2642005/vault</code>.</td></tr>
             <tr><td><code>VAULT_DOWNLOAD_BASE</code></td><td>Env</td><td>Base URL for release assets, useful for a mirror.</td></tr>
             <tr><td><code>VAULT_LOCAL_TARBALL</code></td><td>Env</td><td>Install from a local archive instead of downloading.</td></tr>
           </tbody>
@@ -233,7 +233,7 @@ cp -R migrations ~/.local/share/vault/migrations`} />
         </p>
       </div>
 
-      <CopyBlock code={"# Install the pinned Blood toolchain (see anomalyco/blood)\nsh blood-install.sh --version 0.0.22\n\ngit clone https://github.com/Akshay2642005/blood-vault.git\ncd blood-vault\nblood check\nblood test\nblood build vault.main -o ./vault\n./vault --help"} />
+      <CopyBlock code={"# Install the pinned Blood toolchain (see anomalyco/blood)\nsh blood-install.sh --version 0.0.22\n\ngit clone https://github.com/Akshay2642005/vault.git\ncd vault\nblood check\nblood test\nblood build vault.main -o ./vault\n./vault --help"} />
 
       <div class="callout" style="margin-top: 24px">
         <strong>Development checks.</strong> <code>blood check</code>,

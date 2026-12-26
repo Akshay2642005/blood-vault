@@ -24,7 +24,7 @@ curl -fsSL https://blood-vault.pages.dev/install | sh
 The same script is available from GitHub:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh | sh
 ```
 
 Pin a specific release:
@@ -39,7 +39,7 @@ or with the environment variable:
 curl -fsSL https://blood-vault.pages.dev/install | VAULT_VERSION=0.1.0 sh
 ```
 
-Release `v0.1.0` is published at <https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0> with these assets:
+Release `v0.1.0` is published at <https://github.com/Akshay2642005/vault/releases/tag/v0.1.0> with these assets:
 
 | Asset | Platform |
 |---|---|
@@ -81,7 +81,7 @@ vault --help
 | `VAULT_VERSION` | Same as `--version`. A CLI `--version` overrides it. |
 | `VAULT_INSTALL_DIR` | Directory for the `vault` binary. Default `~/.local/bin`. |
 | `VAULT_SHARE_DIR` | Directory whose `migrations` subdirectory is replaced. Default `${XDG_DATA_HOME:-$HOME/.local/share}/vault`. |
-| `VAULT_DOWNLOAD_BASE` | Base URL for release assets. Default `https://github.com/Akshay2642005/blood-vault/releases/download/v<version>`. |
+| `VAULT_DOWNLOAD_BASE` | Base URL for release assets. Default `https://github.com/Akshay2642005/vault/releases/download/v<version>`. |
 | `VAULT_LOCAL_TARBALL` | Path to a local archive. Skips download and checksum verification, and still requires `vault` and `migrations/` in the archive. |
 | `VAULT_REPO` | GitHub `owner/repo` used for the latest-release lookup and default download URL. |
 

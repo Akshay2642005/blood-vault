@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${VAULT_REPO:-Akshay2642005/blood-vault}"
+REPO="${VAULT_REPO:-Akshay2642005/vault}"
 VERSION="${VAULT_VERSION:-}"
 while [ "$#" -gt 0 ]; do
   case "$1" in

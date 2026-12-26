@@ -23,7 +23,7 @@ curl -fsSL https://blood-vault.pages.dev/install | sh
 or:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh | sh
 ```
 
 Choose a release with `VAULT_VERSION=0.1.0` or `--version 0.1.0`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.

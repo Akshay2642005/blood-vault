@@ -10,7 +10,7 @@ const publicDir = resolve(siteRoot, "public");
 const brandDir = resolve(publicDir, "brand");
 const dataDir = resolve(siteRoot, "src/data");
 const releasesFile = resolve(dataDir, "releases.json");
-const REPO = "Akshay2642005/blood-vault";
+const REPO = "Akshay2642005/vault";
 
 await mkdir(brandDir, { recursive: true });
 
@@ -61,7 +61,7 @@ async function loadReleases() {
           date: publishedAt.slice(0, 10),
           htmlUrl: release.html_url,
           prerelease: Boolean(release.prerelease),
-          bodyHtml: release.body_html ?? "",
+          bodyHtml: (release.body_html ?? "").replaceAll("Akshay2642005/blood-vault", "Akshay2642005/vault"),
           assets,
         };
       });

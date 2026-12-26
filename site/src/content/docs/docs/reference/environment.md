@@ -31,7 +31,7 @@ These are read by `install.sh`, not by the `vault` binary:
 | `VAULT_VERSION` | Release version to install, without leading `v`. |
 | `VAULT_INSTALL_DIR` | Directory for the `vault` binary. Default `~/.local/bin`. |
 | `VAULT_SHARE_DIR` | Root whose `migrations/` subdirectory is replaced. Default `${XDG_DATA_HOME:-$HOME/.local/share}/vault`. |
-| `VAULT_DOWNLOAD_BASE` | Release asset base URL. Default `https://github.com/Akshay2642005/blood-vault/releases/download/v<version>`. |
+| `VAULT_DOWNLOAD_BASE` | Release asset base URL. Default `https://github.com/Akshay2642005/vault/releases/download/v<version>`. |
 | `VAULT_LOCAL_TARBALL` | Use a local archive and skip download/checksum verification. |
 | `VAULT_REPO` | GitHub `owner/repo` for latest-release lookup and default download URL. |
 | `XDG_DATA_HOME` | Changes the default `VAULT_SHARE_DIR` parent. |

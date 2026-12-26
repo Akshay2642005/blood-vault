@@ -3,7 +3,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import SealArtifact from '../components/SealArtifact.astro';
 import releaseData from '../data/releases.json';
 
-const repo = 'https://github.com/Akshay2642005/blood-vault';
+const repo = 'https://github.com/Akshay2642005/vault';
 const latest = releaseData.latest;
 const archives = latest.assets.filter((asset) => asset.name.endsWith('.tar.gz'));
 const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';

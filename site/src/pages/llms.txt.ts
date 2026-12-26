@@ -1,10 +1,12 @@
-import type { APIRoute } from 'astro';
-import releaseData from '../data/releases.json';
+import type { APIRoute } from "astro";
+import releaseData from "../data/releases.json";
 
 const latest = releaseData.latest;
-const linuxAsset = latest.assets.find((asset) => asset.name.includes('linux'));
-const darwinAsset = latest.assets.find((asset) => asset.name.includes('darwin'));
-const assetList = latest.assets.map((asset) => `\`${asset.name}\``).join(', ');
+const linuxAsset = latest.assets.find((asset) => asset.name.includes("linux"));
+const darwinAsset = latest.assets.find((asset) =>
+  asset.name.includes("darwin"),
+);
+const assetList = latest.assets.map((asset) => `\`${asset.name}\``).join(", ");
 
 const body = `# Vault
 
@@ -127,10 +129,10 @@ Legacy flat keys \`storage.type\` and \`storage.path\` still override the primar
 
 ## Source
 
-Repository: https://github.com/Akshay2642005/blood-vault (MIT License). Clone and build with Blood 0.0.22, Clang 16+, and SQLite FTS5 via \`sql.sqlite\`:
+Repository: https://github.com/Akshay2642005/vault (MIT License). Clone and build with Blood 0.0.22, Clang 16+, and SQLite FTS5 via \`sql.sqlite\`:
 
-    git clone https://github.com/Akshay2642005/blood-vault.git
-    cd blood-vault
+    git clone https://github.com/Akshay2642005/vault.git
+    cd vault
     blood check
     blood test
     blood build vault.main -o ./vault
@@ -141,7 +143,7 @@ Tests: 39 Blood tests passing. Workspace: 9 packages (\`domain\`, \`crypto\`, \`
 export const GET: APIRoute = () =>
   new Response(body, {
     headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
     },
   });

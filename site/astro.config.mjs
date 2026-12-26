@@ -16,10 +16,10 @@ export default defineConfig({
       customCss: ['./src/styles/starlight.css'],
       lastUpdated: false,
       social: [
-        { icon: 'github', label: 'GitHub', href: 'https://github.com/Akshay2642005/blood-vault' },
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/Akshay2642005/vault' },
       ],
       editLink: {
-        baseUrl: 'https://github.com/Akshay2642005/blood-vault/edit/main/site/',
+        baseUrl: 'https://github.com/Akshay2642005/vault/edit/main/site/',
       },
       components: {
         Header: './src/components/starlight/Header.astro',

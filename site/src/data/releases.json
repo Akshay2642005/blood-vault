@@ -5,27 +5,27 @@
     "name": "blood-vault v0.1.0",
     "publishedAt": "2026-12-26T10:14:44Z",
     "date": "2026-12-26",
-    "htmlUrl": "https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0",
+    "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.0",
     "prerelease": false,
-    "bodyHtml": "<p><strong>Full Changelog</strong>: <a href=\"https://github.com/Akshay2642005/blood-vault/commits/v0.1.0\">https://github.com/Akshay2642005/blood-vault/commits/v0.1.0</a></p>",
+    "bodyHtml": "<p><strong>Full Changelog</strong>: <a href=\"https://github.com/Akshay2642005/vault/commits/v0.1.0\">https://github.com/Akshay2642005/vault/commits/v0.1.0</a></p>",
     "assets": [
       {
         "name": "blood-vault-darwin-arm64.tar.gz",
         "size": 2911170,
         "sha256": "533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd",
-        "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/blood-vault-darwin-arm64.tar.gz"
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-darwin-arm64.tar.gz"
       },
       {
         "name": "blood-vault-linux-x86_64.tar.gz",
         "size": 3048818,
         "sha256": "eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3",
-        "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/blood-vault-linux-x86_64.tar.gz"
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-linux-x86_64.tar.gz"
       },
       {
         "name": "SHA256SUMS",
         "size": 196,
         "sha256": "b6031e3ebbddf5096bceaf315046f465f520347ca903259c94d10f5f30a27e03",
-        "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/SHA256SUMS"
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/SHA256SUMS"
       }
     ]
   },
@@ -36,30 +36,30 @@
       "name": "blood-vault v0.1.0",
       "publishedAt": "2026-12-26T10:14:44Z",
       "date": "2026-12-26",
-      "htmlUrl": "https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0",
+      "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.0",
       "prerelease": false,
-      "bodyHtml": "<p><strong>Full Changelog</strong>: <a href=\"https://github.com/Akshay2642005/blood-vault/commits/v0.1.0\">https://github.com/Akshay2642005/blood-vault/commits/v0.1.0</a></p>",
+      "bodyHtml": "<p><strong>Full Changelog</strong>: <a href=\"https://github.com/Akshay2642005/vault/commits/v0.1.0\">https://github.com/Akshay2642005/vault/commits/v0.1.0</a></p>",
       "assets": [
         {
           "name": "blood-vault-darwin-arm64.tar.gz",
           "size": 2911170,
           "sha256": "533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd",
-          "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/blood-vault-darwin-arm64.tar.gz"
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-darwin-arm64.tar.gz"
         },
         {
           "name": "blood-vault-linux-x86_64.tar.gz",
           "size": 3048818,
           "sha256": "eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3",
-          "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/blood-vault-linux-x86_64.tar.gz"
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-linux-x86_64.tar.gz"
         },
         {
           "name": "SHA256SUMS",
           "size": 196,
           "sha256": "b6031e3ebbddf5096bceaf315046f465f520347ca903259c94d10f5f30a27e03",
-          "downloadUrl": "https://github.com/Akshay2642005/blood-vault/releases/download/v0.1.0/SHA256SUMS"
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/SHA256SUMS"
         }
       ]
     }
   ],
-  "installScriptSha256": "c57f17a90cd501ed50d20f8736fba3e19377ac8b98f6958632d1ecbcd7fabacb"
+  "installScriptSha256": "8558396315c675d23f1f6025f6e0a43502a69e04bf69f1b188b24ae48cca88ea"
 }
