@@ -1125,6 +1125,21 @@ a.hl:hover {
   padding-bottom: 12px;
 }
 
+.term-body {
+  display: grid;
+}
+
+.term-body > [data-film-scene] {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.term-body > [data-film-scene][hidden] {
+  display: block !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .term-line {
   color: var(--text);
   line-height: 1.8;
@@ -1255,6 +1270,24 @@ a.hl:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.arch-detail-stack {
+  display: grid;
+}
+
+.arch-detail-stack > * {
+  grid-area: 1 / 1;
+}
+
+.arch-sizer {
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.arch-sizer > * {
+  grid-area: 1 / 1;
 }
 
 .arch-link {

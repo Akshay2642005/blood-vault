@@ -456,15 +456,73 @@ migrations/0002_search.sql
           </div>
 
           <aside class="panel arch-panel">
-            <div class="arch-detail">
-              <span class="kind" data-arch-kind>vault · binary</span>
-              <h3 data-arch-name>vault (main)</h3>
-              <p data-arch-desc>
-                The only package that composes live layers: config, auth, store and CLI.
-                Resolves migrations from the repo, the installed share directory, or
-                VAULT_MIGRATIONS_DIR.
-              </p>
-              <code data-arch-caps>entrypoint · composes live layers</code>
+            <div class="arch-detail-stack">
+              <div class="arch-detail">
+                <span class="kind" data-arch-kind>vault · binary</span>
+                <h3 data-arch-name>vault (main)</h3>
+                <p data-arch-desc>
+                  The only package that composes live layers: config, auth, store and CLI.
+                  Resolves migrations from the repo, the installed share directory, or
+                  VAULT_MIGRATIONS_DIR.
+                </p>
+                <code data-arch-caps>entrypoint · composes live layers</code>
+              </div>
+            <div class="arch-sizer" aria-hidden="true">
+              <div class="arch-detail">
+                <span class="kind">vault · binary</span>
+                <h3>vault (main)</h3>
+                <p>The only package that composes live layers: config, auth, store and CLI. Resolves migrations from the repo, the installed share directory, or VAULT_MIGRATIONS_DIR.</p>
+                <code>entrypoint · composes live layers</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">domain · pure</span>
+                <h3>vault.domain</h3>
+                <p>Models, validators and environment aliases. Pure data rules with zero capabilities, reused by every layer above it.</p>
+                <code>caps: []</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">crypto · primitive</span>
+                <h3>vault.crypto</h3>
+                <p>Argon2id, AES-256-GCM and SHA-256 helpers. The only capability it asks for is randomness.</p>
+                <code>caps: [.Random]</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">config · local files</span>
+                <h3>vault.config</h3>
+                <p>Loads ~/.config/vault/config.yaml, including the primary and backup SQLite paths. Legacy flat keys still work; sync and Postgres keys are ignored.</p>
+                <code>caps: [.Fs, .Env]</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">auth · local identity</span>
+                <h3>vault.auth</h3>
+                <p>Password rules, hidden prompts, the macOS Keychain session cache and the Touch ID helper. Password fallback stays available.</p>
+                <code>caps: [.Stdio, .Tty, .Process, .Env, .Fs]</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">store · repository</span>
+                <h3>vault.store</h3>
+                <p>All SQL lives here: migrations loaded in filename order, secret versions, FTS5 search and masked exports. Schema version 1 stays compatible.</p>
+                <code>caps: [.Clock, .Random, .Fs]</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">sqlite · backup</span>
+                <h3>vault.sqlite</h3>
+                <p>Backup and restore helpers built on SQLite. Backups are consistent copies and preserve file permissions where supported.</p>
+                <code>caps: [.Clock, .Random, .Fs, .Stdio]</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">ui · pure renderer</span>
+                <h3>vault.ui</h3>
+                <p>Pure terminal string builders for secrets, lists, search, diffs, imports and dashboards. Every untrusted field is sanitized; values stay masked.</p>
+                <code>caps: []</code>
+              </div>
+              <div class="arch-detail">
+                <span class="kind">cli · commands</span>
+                <h3>vault.cli</h3>
+                <p>The parser, command dispatch, transfer formats (env, JSON, YAML) and the run command. Commands call store operations and UI renderers, never SQL.</p>
+                <code>caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Tty, .Process, .Scheduler]</code>
+              </div>
+            </div>
             </div>
             <a class="btn arch-link" data-arch-doc href="/docs/internals/architecture">Read architecture</a>
           </aside>
