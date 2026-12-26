@@ -13,6 +13,7 @@ function textHeaders(contentType: string, cache = 'public, max-age=60'): Headers
   return {
     'Content-Type': contentType,
     'Cache-Control': cache,
+    Vary: 'Accept',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
@@ -27,7 +28,7 @@ export async function serveScript(request: Request, env: Env): Promise<Response>
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method Not Allowed\n', {
       status: 405,
-      headers: { ...textHeaders('text/plain; charset=utf-8', 'no-store'), Allow: 'GET, HEAD' },
+      headers: { ...textHeaders('text/plain; charset=utf-8', 'private, no-store'), Allow: 'GET, HEAD' },
     });
   }
 
@@ -45,14 +46,14 @@ export async function serveScript(request: Request, env: Env): Promise<Response>
   if (!fetched.ok) {
     return new Response('install.sh is temporarily unavailable\n', {
       status: 502,
-      headers: textHeaders('text/plain; charset=utf-8', 'no-store'),
+      headers: textHeaders('text/plain; charset=utf-8', 'private, no-store'),
     });
   }
 
   const script = await fetched.text();
   return new Response(request.method === 'HEAD' ? null : script, {
     status: 200,
-    headers: textHeaders('text/plain; charset=utf-8', 'public, max-age=60'),
+    headers: textHeaders('text/plain; charset=utf-8', 'private, no-store'),
   });
 }
 
@@ -60,7 +61,7 @@ export async function serveInstallPage(request: Request, env: Env): Promise<Resp
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method Not Allowed\n', {
       status: 405,
-      headers: { ...textHeaders('text/plain; charset=utf-8', 'no-store'), Allow: 'GET, HEAD' },
+      headers: { ...textHeaders('text/plain; charset=utf-8', 'private, no-store'), Allow: 'GET, HEAD' },
     });
   }
 
@@ -81,14 +82,14 @@ export async function serveInstallPage(request: Request, env: Env): Promise<Resp
   if (!fetched.ok) {
     return new Response('Install page is temporarily unavailable\n', {
       status: 502,
-      headers: textHeaders('text/plain; charset=utf-8', 'no-store'),
+      headers: textHeaders('text/plain; charset=utf-8', 'private, no-store'),
     });
   }
 
   const html = await fetched.arrayBuffer();
   return new Response(request.method === 'HEAD' ? null : html, {
     status: 200,
-    headers: textHeaders('text/html; charset=utf-8', 'public, max-age=0, must-revalidate'),
+    headers: textHeaders('text/html; charset=utf-8', 'private, no-store'),
   });
 }
 
