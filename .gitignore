@@ -1,0 +1,5 @@
+.blood/
+/vault
+.env
+*.db-wal
+*.db-shm
