@@ -1,0 +1,46 @@
+---
+import "../../styles/global.css";
+import SiteFooter from "../SiteFooter.astro";
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="docs-page">
+  <slot name="header" />
+  <div class="shell band-grid docs-layout">
+    {hasSidebar && (
+      <nav class="docs-rail" aria-label="Documentation">
+        <button
+          type="button"
+          class="docs-nav-toggle"
+          aria-expanded="false"
+          aria-controls="docs-nav-panel"
+        >
+          <span aria-hidden="true">▸</span> documentation
+        </button>
+        <div class="docs-nav-panel" id="docs-nav-panel">
+          <slot name="sidebar" />
+        </div>
+      </nav>
+    )}
+    <div class="docs-main">
+      <slot />
+    </div>
+  </div>
+  <SiteFooter />
+</div>
+
+<script>
+  import "../../scripts/site";
+
+  const rails = document.querySelectorAll<HTMLElement>(".docs-rail");
+  for (const rail of rails) {
+    const toggle = rail.querySelector<HTMLButtonElement>(".docs-nav-toggle");
+    const panel = rail.querySelector<HTMLElement>(".docs-nav-panel");
+    if (!toggle || !panel) continue;
+    toggle.addEventListener("click", () => {
+      const open = rail.classList.toggle("is-open");
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+  }
+</script>

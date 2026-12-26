@@ -15,12 +15,21 @@ npm run build
 npm run preview
 ```
 
-`npm run build` runs `scripts/prepare.mjs` first. It copies the repository root
-`install.sh` to `public/install.sh` and regenerates the brand PNGs
-(`apple-touch-icon.png`, `icon-512.png`, `og.png`) from the SVG marks and OpenMono
-fonts under `public/`. Both `public/install.sh` and the generated PNGs are built
-artifacts; the PNGs are committed so the site can be deployed without rebuilding
-them, while `public/install.sh` is ignored.
+`npm run build` runs `scripts/prepare.mjs` first. It:
+- copies the repository root `install.sh` to `public/install.sh` and hashes it;
+- fetches the repository's GitHub releases (tag, date, assets, asset digests and
+  rendered release notes) into `src/data/releases.json` for the artifacts,
+  landing, install, footer and `llms.txt` pages (with the committed snapshot as
+  an offline fallback);
+- parses the repository root `CHANGELOG.md` into `src/data/changelog.json` for
+  the changelog page;
+- regenerates the brand PNGs (`apple-touch-icon.png`, `icon-512.png`, `og.png`)
+  from the SVG marks and OpenMono fonts under `public/`.
+
+Updating `CHANGELOG.md`, `install.sh` or publishing a new GitHub release is
+enough to refresh the site on the next build. Both `public/install.sh` and the
+generated PNGs are built artifacts; the PNGs are committed so the site can be
+deployed without rebuilding them, while `public/install.sh` is ignored.
 
 ## Layout
 

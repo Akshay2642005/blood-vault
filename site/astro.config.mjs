@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://blood-vault.pages.dev',
   output: 'static',
+  compressHTML: false,
   integrations: [
     sitemap(),
     starlight({
@@ -19,6 +20,11 @@ export default defineConfig({
       ],
       editLink: {
         baseUrl: 'https://github.com/Akshay2642005/blood-vault/edit/main/site/',
+      },
+      components: {
+        Header: './src/components/starlight/Header.astro',
+        PageFrame: './src/components/starlight/PageFrame.astro',
+        TwoColumnContent: './src/components/starlight/TwoColumnContent.astro',
       },
       sidebar: [
         { label: 'Overview', slug: 'docs' },

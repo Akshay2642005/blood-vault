@@ -1,18 +1,24 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import releaseData from '../data/releases.json';
 
-const repo = 'https://github.com/Akshay2642005/blood-vault';
-const release = `${repo}/releases/tag/v0.1.0`;
-const download = `${repo}/releases/download/v0.1.0`;
+const latest = releaseData.latest;
+const release = latest.htmlUrl;
+const archives = latest.assets.filter((asset) => asset.name.endsWith('.tar.gz'));
+const sums = latest.assets.find((asset) => asset.name === 'SHA256SUMS');
+const linuxArchive = archives.find((asset) => asset.name.includes('linux')) ?? archives[0];
+const macArchive = archives.find((asset) => asset.name.includes('darwin')) ?? archives[1];
+const target = (name: string) => name.replace(/^blood-vault-/, '').replace(/\.tar\.gz$/, '');
+const formatSize = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${bytes} B`);
 ---
 
 <SiteLayout
   title="Artifacts"
-  description="Vault v0.1.0 release artifacts: Linux x86_64 and macOS arm64 archives, SHA256SUMS, archive contents, brand assets, and verification commands."
+  description={`Vault ${latest.tag} release artifacts: Linux x86_64 and macOS arm64 archives, SHA256SUMS, archive contents, brand assets, and verification commands.`}
 >
   <section class="page-hero">
     <div class="shell">
-      <p class="eyebrow">Artifacts · v0.1.0</p>
+      <p class="eyebrow">Artifacts · {latest.tag}</p>
       <h1>Small archives, exact hashes.</h1>
       <p class="lede">
         Every release is built by CI on the target platform, packaged with the installer,
@@ -31,7 +37,7 @@ const download = `${repo}/releases/download/v0.1.0`;
       <div class="section-head">
         <div>
           <p class="eyebrow">Release files</p>
-          <h2>v0.1.0.</h2>
+          <h2>{latest.tag}.</h2>
         </div>
         <p>
           Two platform archives, one checksum file, and the installer script. macOS Intel is
@@ -45,47 +51,30 @@ const download = `${repo}/releases/download/v0.1.0`;
             <tr><th>Asset</th><th>Target</th><th>Approx. size</th><th>SHA-256</th></tr>
           </thead>
           <tbody>
-            <tr>
-              <td><a href={`${download}/blood-vault-linux-x86_64.tar.gz`}><code>blood-vault-linux-x86_64.tar.gz</code></a></td>
-              <td><code>linux-x86_64</code></td>
-              <td>3.0 MB</td>
-              <td><span class="hash">eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3</span></td>
-            </tr>
-            <tr>
-              <td><a href={`${download}/blood-vault-darwin-arm64.tar.gz`}><code>blood-vault-darwin-arm64.tar.gz</code></a></td>
-              <td><code>darwin-arm64</code></td>
-              <td>2.9 MB</td>
-              <td><span class="hash">533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd</span></td>
-            </tr>
-            <tr>
-              <td><a href={`${download}/SHA256SUMS`}><code>SHA256SUMS</code></a></td>
-              <td>all</td>
-              <td>196 B</td>
-              <td>Checksums for both archives</td>
-            </tr>
+            {archives.map((asset) => (
+              <tr>
+                <td><a href={asset.downloadUrl}><code>{asset.name}</code></a></td>
+                <td><code>{target(asset.name)}</code></td>
+                <td>{formatSize(asset.size)}</td>
+                <td><span class="hash">{asset.sha256 ?? 'checksum in SHA256SUMS'}</span></td>
+              </tr>
+            ))}
+            {sums && (
+              <tr>
+                <td><a href={sums.downloadUrl}><code>{sums.name}</code></a></td>
+                <td>all</td>
+                <td>{formatSize(sums.size)}</td>
+                <td>Checksums for both archives</td>
+              </tr>
+            )}
           </tbody>
         </table>
-      </div>
-
-      <div class="artifact-grid" style="margin-top: 28px">
-        <div class="panel" style="padding: 24px">
-          <p class="eyebrow">Verify on Linux</p>
-          <pre style="margin-top: 12px"><code>curl -fsSLO {download}/SHA256SUMS
-curl -fsSLO {download}/blood-vault-linux-x86_64.tar.gz
-sha256sum -c SHA256SUMS</code></pre>
-        </div>
-        <div class="panel" style="padding: 24px">
-          <p class="eyebrow">Verify on macOS</p>
-          <pre style="margin-top: 12px"><code>curl -fsSLO {download}/SHA256SUMS
-curl -fsSLO {download}/blood-vault-darwin-arm64.tar.gz
-shasum -a 256 -c SHA256SUMS</code></pre>
-        </div>
       </div>
 
       <div class="callout" style="margin-top: 24px">
         <strong>Installer script hash.</strong> The current <code>main</code> version of
         <code>install.sh</code> has SHA-256
-        <span class="hash">c57f17a90cd501ed50d20f8736fba3e19377ac8b98f6958632d1ecbcd7fabacb</span>.
+        <span class="hash">{releaseData.installScriptSha256}</span>.
         This is informational: <code>install.sh</code> is not one of the release assets in
         <code>SHA256SUMS</code>, because the script itself fetches and verifies the archives.
       </div>
@@ -118,7 +107,7 @@ README.md
 migrations/0001_schema.sql
 migrations/0002_search.sql</code></pre>
           <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
-            Archive: <code>blood-vault-linux-x86_64.tar.gz</code> · built on
+            Archive: <code>{linuxArchive?.name}</code> · built on
             <code>ubuntu-24.04</code>.
           </p>
         </div>
@@ -129,7 +118,7 @@ README.md
 migrations/0001_schema.sql
 migrations/0002_search.sql</code></pre>
           <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
-            Archive: <code>blood-vault-darwin-arm64.tar.gz</code> · built on
+            Archive: <code>{macArchive?.name}</code> · built on
             <code>macos-15</code> (Apple Silicon).
           </p>
         </div>

@@ -1,0 +1,41 @@
+{
+  "intro": "All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.",
+  "releases": [
+    {
+      "tag": "v0.1.0",
+      "version": "0.1.0",
+      "date": "2026-12-26",
+      "label": "first release",
+      "summaryHtml": "The first Blood-native release of Vault: a local secrets manager in one SQLite file, with no network, sync, or server components.",
+      "sections": [
+        {
+          "heading": "Added",
+          "itemsHtml": [
+            "<b>Blood workspace.</b> Nine packages under <code>packages/</code> — domain, crypto, config, auth, store, sqlite, ui, cli, vault — on pinned Blood toolchain <code>0.0.22</code>.",
+            "<b>Local SQLite vault.</b> Projects, environments, secret versions, metadata search with FTS5, and SQL migrations read at runtime.",
+            "<b>Encrypted storage.</b> Argon2id derivation and AES-256-GCM envelopes, with schema version 1 compatibility preserved.",
+            "<b>Full command set.</b> <code>init</code>, <code>register</code>, <code>unlock</code>, <code>lock</code>, projects, secrets, versioning, rotation, search, diff, dashboard, export/import, <code>run</code>, backup/restore and shell completion.",
+            "<b>Keychain and Touch ID.</b> Session caching in the macOS login Keychain, a compiled Touch ID helper, and password fallback with <code>VAULT_NO_KEYCHAIN</code> / <code>VAULT_NO_TOUCH_ID</code> switches.",
+            "<b>Terminal UI.</b> Pure string renderers with masking by default; values appear only via <code>get --show</code> or the child environment of <code>run</code>.",
+            "<b>Installer and releases.</b> <code>install.sh</code> for Linux x86_64 and macOS arm64, <code>SHA256SUMS</code>, and GitHub release archives.",
+            "<b>Automation.</b> Build, security, release and package change-detection workflows, <code>blood-lint.json</code>, and a smoke test script."
+          ]
+        },
+        {
+          "heading": "Compatibility",
+          "itemsHtml": [
+            "Existing Go-era vault databases open without a migration step. Schema version 1, Argon2id parameters, the AES-256-GCM envelope, checksums and export shapes are preserved.",
+            "Legacy flat config keys <code>storage.type</code> and <code>storage.path</code> still override the primary path. Old sync and Postgres keys are ignored."
+          ]
+        },
+        {
+          "heading": "Notes",
+          "itemsHtml": [
+            "Blood crypto libraries are pre-alpha and unaudited. Treat Vault as a local development tool, not a production security boundary.",
+            "Prebuilt archives support Linux x86_64 and macOS arm64 only. macOS Intel and other targets build from source."
+          ]
+        }
+      ]
+    }
+  ]
+}

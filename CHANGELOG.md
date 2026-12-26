@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.
+
+## [v0.1.0] - 2026-12-26
+
+The first Blood-native release of Vault: a local secrets manager in one SQLite file, with no network, sync, or server components.
+
+### Added
+
+- **Blood workspace.** Nine packages under `packages/` — domain, crypto, config, auth, store, sqlite, ui, cli, vault — on pinned Blood toolchain `0.0.22`.
+- **Local SQLite vault.** Projects, environments, secret versions, metadata search with FTS5, and SQL migrations read at runtime.
+- **Encrypted storage.** Argon2id derivation and AES-256-GCM envelopes, with schema version 1 compatibility preserved.
+- **Full command set.** `init`, `register`, `unlock`, `lock`, projects, secrets, versioning, rotation, search, diff, dashboard, export/import, `run`, backup/restore and shell completion.
+- **Keychain and Touch ID.** Session caching in the macOS login Keychain, a compiled Touch ID helper, and password fallback with `VAULT_NO_KEYCHAIN` / `VAULT_NO_TOUCH_ID` switches.
+- **Terminal UI.** Pure string renderers with masking by default; values appear only via `get --show` or the child environment of `run`.
+- **Installer and releases.** `install.sh` for Linux x86_64 and macOS arm64, `SHA256SUMS`, and GitHub release archives.
+- **Automation.** Build, security, release and package change-detection workflows, `blood-lint.json`, and a smoke test script.
+
+### Compatibility
+
+- Existing Go-era vault databases open without a migration step. Schema version 1, Argon2id parameters, the AES-256-GCM envelope, checksums and export shapes are preserved.
+- Legacy flat config keys `storage.type` and `storage.path` still override the primary path. Old sync and Postgres keys are ignored.
+
+### Notes
+
+- Blood crypto libraries are pre-alpha and unaudited. Treat Vault as a local development tool, not a production security boundary.
+- Prebuilt archives support Linux x86_64 and macOS arm64 only. macOS Intel and other targets build from source.

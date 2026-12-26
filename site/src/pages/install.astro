@@ -1,10 +1,13 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import CopyBlock from '../components/CopyBlock.astro';
+import releaseData from '../data/releases.json';
 
+const latest = releaseData.latest;
 const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
-const installPinned = 'curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version 0.1.0';
+const installPinned = `curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version ${latest.version}`;
 const installRaw = 'curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh';
-const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0';
+const release = latest.htmlUrl;
 ---
 
 <SiteLayout
@@ -13,7 +16,7 @@ const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.
 >
   <section class="page-hero">
     <div class="shell">
-      <p class="eyebrow">Install · v0.1.0</p>
+      <p class="eyebrow">Install · {latest.tag}</p>
       <h1>Install Vault.</h1>
       <p class="lede">
         Vault ships as a prebuilt native binary for <strong>Linux x86_64</strong> and
@@ -25,49 +28,30 @@ const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.
     </div>
   </section>
 
-  <section class="section" style="padding-top: 24px">
+  <section class="section">
     <div class="shell">
-      <div class="install-box">
-        <div class="bar">
-          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>terminal</span>
-        </div>
-        <div class="cmd-row">
-          <code>{install}</code>
-          <button type="button" class="copy-btn" data-copy={install} aria-label="Copy install command">
-            <span data-copy-label>Copy</span>
-          </button>
-        </div>
-      </div>
-      <p style="margin-top: 14px; color: var(--muted); font-size: 14px">
+      <p style="margin-top: 0; color: var(--muted); font-size: 14px">
         <code>/install</code> negotiates by request: browsers receive this guide, while
         <code>curl</code> and <code>wget</code> receive the raw shell script. If you want the
         script explicitly, use
         <a href="https://blood-vault.pages.dev/install.sh">/install.sh</a>.
       </p>
 
-      <div style="margin-top: 36px" class="tabs" data-tab-group role="tablist" aria-label="Install methods">
+      <div class="tabs" data-tab-group role="tablist" aria-label="Install methods">
         <button type="button" role="tab" id="tab-curl" aria-controls="panel-curl" aria-selected="true" tabindex="0">curl | sh</button>
         <button type="button" role="tab" id="tab-pinned" aria-controls="panel-pinned" aria-selected="false" tabindex="-1">Pin a version</button>
         <button type="button" role="tab" id="tab-raw" aria-controls="panel-raw" aria-selected="false" tabindex="-1">GitHub raw</button>
         <button type="button" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1">Manual archive</button>
       </div>
 
-      <div class="panel" style="padding: 24px; border-top: 0">
+      <div class="panel">
         <div id="panel-curl" role="tabpanel" aria-labelledby="tab-curl">
           <p>
             The installer reads the latest release from the GitHub API, picks the archive for
             your platform, downloads <code>SHA256SUMS</code> when available, checks the
             archive, unpacks it and installs the binary and migrations.
           </p>
-          <div class="install-box" style="margin-top: 14px">
-            <div class="cmd-row">
-              <code>{install}</code>
-              <button type="button" class="copy-btn" data-copy={install} aria-label="Copy install command">
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-          </div>
+          <CopyBlock code={install} />
         </div>
 
         <div id="panel-pinned" role="tabpanel" aria-labelledby="tab-pinned" hidden>
@@ -76,18 +60,11 @@ const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.
             environment variable. This is the recommended way to keep machines on the same
             version.
           </p>
-          <div class="install-box" style="margin-top: 14px">
-            <div class="cmd-row">
-              <code>{installPinned}</code>
-              <button type="button" class="copy-btn" data-copy={installPinned} aria-label="Copy pinned install command">
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-          </div>
+          <CopyBlock code={installPinned} />
           <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
             Or set the environment:
-            <code>VAULT_VERSION=0.1.0 curl -fsSL https://blood-vault.pages.dev/install | sh</code>
           </p>
+          <CopyBlock code={`VAULT_VERSION=${latest.version} curl -fsSL https://blood-vault.pages.dev/install | sh`} />
         </div>
 
         <div id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" hidden>
@@ -95,25 +72,18 @@ const release = 'https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.
             The installer is also served from the repository's raw URL. Both paths run the
             same script from <code>main</code>.
           </p>
-          <div class="install-box" style="margin-top: 14px">
-            <div class="cmd-row">
-              <code>{installRaw}</code>
-              <button type="button" class="copy-btn" data-copy={installRaw} aria-label="Copy raw install command">
-                <span data-copy-label>Copy</span>
-              </button>
-            </div>
-          </div>
+          <CopyBlock code={installRaw} />
         </div>
 
         <div id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
           <p>Download and verify the archive yourself if you prefer not to pipe a script.</p>
-          <pre style="margin-top: 14px; overflow: auto"><code>curl -fsSL {release.replace('/tag/', '/download/')}/blood-vault-linux-x86_64.tar.gz -O
-curl -fsSL {release.replace('/tag/', '/download/')}/SHA256SUMS -O
+          <CopyBlock code={`curl -fsSL ${release.replace('/tag/', '/download/')}/blood-vault-linux-x86_64.tar.gz -O
+curl -fsSL ${release.replace('/tag/', '/download/')}/SHA256SUMS -O
 sha256sum -c SHA256SUMS
 tar -xzf blood-vault-linux-x86_64.tar.gz
 install -m 0755 vault ~/.local/bin/vault
 mkdir -p ~/.local/share/vault
-cp -R migrations ~/.local/share/vault/migrations</code></pre>
+cp -R migrations ~/.local/share/vault/migrations`} />
           <p style="margin-top: 12px; color: var(--muted); font-size: 14px">
             On macOS, replace the asset name with
             <code>blood-vault-darwin-arm64.tar.gz</code> and use
@@ -124,7 +94,7 @@ cp -R migrations ~/.local/share/vault/migrations</code></pre>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 0">
+  <section class="section">
     <div class="shell">
       <div class="section-head">
         <div>
@@ -171,7 +141,7 @@ cp -R migrations ~/.local/share/vault/migrations</code></pre>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 0">
+  <section class="section">
     <div class="shell">
       <div class="section-head">
         <div>
@@ -207,7 +177,7 @@ cp -R migrations ~/.local/share/vault/migrations</code></pre>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 0">
+  <section class="section">
     <div class="shell">
       <div class="section-head">
         <div>
@@ -220,26 +190,21 @@ cp -R migrations ~/.local/share/vault/migrations</code></pre>
       <ol class="inline-steps">
         <li>
           <h3>Check the binary</h3>
-          <pre><code>vault --version
-vault --help</code></pre>
-          <p>The version should print <code>0.1.0</code>.</p>
+          <CopyBlock code={"vault --version\nvault --help"} />
+          <p>The version should print <code>{latest.version}</code>.</p>
         </li>
         <li>
           <h3>Create a new vault, or register an existing one</h3>
-          <pre><code>vault init</code></pre>
+          <CopyBlock code={"vault init"} />
           <p>
             If you already have a vault file on this machine, store its keys in the macOS
             login Keychain instead:
           </p>
-          <pre><code>vault register
-vault unlock
-vault lock</code></pre>
+          <CopyBlock code={"vault register\nvault unlock\nvault lock"} />
         </li>
         <li>
           <h3>Store your first secret</h3>
-          <pre><code>vault project create myapp
-vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
-vault get myapp/development/API_KEY</code></pre>
+          <CopyBlock code={"vault project create myapp\nvault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api\nvault get myapp/development/API_KEY"} />
           <p>
             <code>get</code> masks the value as <code>**********</code>. Use
             <code>get --show</code> only when you need the plaintext.
@@ -255,7 +220,7 @@ vault get myapp/development/API_KEY</code></pre>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 0">
+  <section class="section">
     <div class="shell">
       <div class="section-head">
         <div>
@@ -268,15 +233,7 @@ vault get myapp/development/API_KEY</code></pre>
         </p>
       </div>
 
-      <pre><code># Install the pinned Blood toolchain (see anomalyco/blood)
-sh blood-install.sh --version 0.0.22
-
-git clone https://github.com/Akshay2642005/blood-vault.git
-cd blood-vault
-blood check
-blood test
-blood build vault.main -o ./vault
-./vault --help</code></pre>
+      <CopyBlock code={"# Install the pinned Blood toolchain (see anomalyco/blood)\nsh blood-install.sh --version 0.0.22\n\ngit clone https://github.com/Akshay2642005/blood-vault.git\ncd blood-vault\nblood check\nblood test\nblood build vault.main -o ./vault\n./vault --help"} />
 
       <div class="callout" style="margin-top: 24px">
         <strong>Development checks.</strong> <code>blood check</code>,

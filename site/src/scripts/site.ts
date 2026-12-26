@@ -189,13 +189,12 @@ document.querySelectorAll<HTMLElement>("[data-copy]").forEach((trigger) => {
     const ok = await copyText(text.trim());
     if (!ok) return;
     const label = trigger.querySelector<HTMLElement>("[data-copy-label]");
-    if (!label) return;
-    if (!label.dataset.original) label.dataset.original = label.textContent ?? "Copy";
-    label.textContent = "Copied";
+    if (label && !label.dataset.original) label.dataset.original = label.textContent ?? "Copy";
+    if (label) label.textContent = "Copied!";
     trigger.classList.add("is-copied");
     playCue("copy");
     window.setTimeout(() => {
-      label.textContent = label.dataset.original ?? "Copy";
+      if (label) label.textContent = label.dataset.original ?? "Copy";
       trigger.classList.remove("is-copied");
     }, 1600);
   });
@@ -207,7 +206,9 @@ function activateTab(tab: HTMLButtonElement, moveFocus: boolean) {
   const group = tab.closest<HTMLElement>("[data-tab-group]");
   if (!group) return;
   const tabs = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-  const panels = Array.from(group.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+  const panels = tabs
+    .map((item) => document.getElementById(item.getAttribute('aria-controls') ?? ''))
+    .filter((panel): panel is HTMLElement => panel instanceof HTMLElement);
   tabs.forEach((item) => {
     const selected = item === tab;
     item.setAttribute("aria-selected", String(selected));

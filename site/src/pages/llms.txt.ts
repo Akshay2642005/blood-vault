@@ -1,4 +1,10 @@
 import type { APIRoute } from 'astro';
+import releaseData from '../data/releases.json';
+
+const latest = releaseData.latest;
+const linuxAsset = latest.assets.find((asset) => asset.name.includes('linux'));
+const darwinAsset = latest.assets.find((asset) => asset.name.includes('darwin'));
+const assetList = latest.assets.map((asset) => `\`${asset.name}\``).join(', ');
 
 const body = `# Vault
 
@@ -18,11 +24,11 @@ Explicit installer endpoint:
 
     curl -fsSL https://blood-vault.pages.dev/install.sh | sh
 
-Pin a release (current: v0.1.0):
+Pin a release (current: ${latest.tag}):
 
-    curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version 0.1.0
+    curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version ${latest.version}
 
-The script installs the \`vault\` binary to \`~/.local/bin\` and migrations to \`~/.local/share/vault/migrations\`. Review \`install.sh\` before running it. After install, verify \`vault --version\` prints \`0.1.0\`.
+The script installs the \`vault\` binary to \`~/.local/bin\` and migrations to \`~/.local/share/vault/migrations\`. Review \`install.sh\` before running it. After install, verify \`vault --version\` prints \`${latest.version}\`.
 
 If you already have a vault file on this machine:
 
@@ -89,11 +95,11 @@ Legacy flat keys \`storage.type\` and \`storage.path\` still override the primar
 
 ## Releases and artifacts
 
-- Release v0.1.0: https://github.com/Akshay2642005/blood-vault/releases/tag/v0.1.0
-- Assets: \`blood-vault-linux-x86_64.tar.gz\`, \`blood-vault-darwin-arm64.tar.gz\`, \`SHA256SUMS\`
+- Release ${latest.tag}: ${latest.htmlUrl}
+- Assets: ${assetList}
 - Each archive contains \`vault\`, \`install.sh\`, \`README.md\`, and \`migrations/\`.
-- SHA-256 Linux: eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3
-- SHA-256 macOS arm64: 533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd
+- SHA-256 Linux: ${linuxAsset?.sha256 ?? "see SHA256SUMS"}
+- SHA-256 macOS arm64: ${darwinAsset?.sha256 ?? "see SHA256SUMS"}
 - Verify with \`sha256sum -c SHA256SUMS\` (Linux) or \`shasum -a 256 -c SHA256SUMS\` (macOS).
 
 ## Documentation

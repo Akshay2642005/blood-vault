@@ -1,5 +1,7 @@
 ---
+import releases from '../data/releases.json';
 const year = 2026;
+const latestVersion = releases.latest.version;
 ---
 
 <footer class="site-footer">
@@ -36,7 +38,7 @@ const year = 2026;
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© {year} Vault Contributors · MIT License · v0.1.0</span>
+      <span>© {year} Vault Contributors · MIT License · v{latestVersion}</span>
       <span>Cryptography is pre-alpha and unaudited. Treat Vault as a local development tool.</span>
     </div>
   </div>

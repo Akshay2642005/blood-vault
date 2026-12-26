@@ -1,10 +1,14 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
 import SealArtifact from '../components/SealArtifact.astro';
+import releaseData from '../data/releases.json';
 
 const repo = 'https://github.com/Akshay2642005/blood-vault';
-const release = `${repo}/releases/tag/v0.1.0`;
+const latest = releaseData.latest;
+const archives = latest.assets.filter((asset) => asset.name.endsWith('.tar.gz'));
 const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
+const agentPrompt = `Set up Vault from ${repo} and read https://blood-vault.pages.dev/llms.txt. Install the vault CLI, run vault init, and check the docs.`;
+const terminalSetup = `${install}\nexport PATH="$HOME/.local/bin:$PATH"\nvault init`;
 ---
 
 <SiteLayout
@@ -12,6 +16,14 @@ const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
   description="Vault is a local-first secrets manager written in Blood. Projects, environments and encrypted secrets in one SQLite file. No network, no sync, no telemetry."
 >
   <section class="hero" aria-labelledby="hero-title">
+    <svg class="hero-wavy-defs" aria-hidden="true" width="0" height="0" focusable="false">
+      <defs>
+        <filter id="wavy-word" x="-5%" y="-10%" width="110%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.015 0.035" numOctaves="2" seed="4" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
     <div class="shell">
       <div class="hero-grid">
         <div class="hero-main">
@@ -21,7 +33,7 @@ const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
       </a>
       <div class="hero-copy">
         <p class="hero-lead">
-          A <span class="hl">local-first</span> secrets manager written in <span class="hl">Blood</span>.
+          A <span class="hl">local-first</span> secrets manager written in <a class="hl" href="https://blood-lang.org" target="_blank" rel="noopener">Blood</a>.
           Projects, environments and encrypted secrets live in one SQLite file — no server, no sync,
           no telemetry.
         </p>
@@ -29,23 +41,43 @@ const install = 'curl -fsSL https://blood-vault.pages.dev/install | sh';
           Fast native binary. A readable Blood codebase. A terminal you already trust.
         </p>
         <div class="hero-install">
-          <p class="install-label">terminal</p>
-          <div class="install-box">
-            <div class="cmd-row">
-              <code>$ {install}</code>
-              <button
-                class="copy-btn"
-                type="button"
-                data-copy={install}
-                aria-label="Copy install command"
-              >
-                <span data-copy-label>copy</span>
-              </button>
+          <div class="tabs setup-tabs" data-tab-group role="tablist" aria-label="Set up Vault with an agent or the terminal">
+            <button type="button" role="tab" id="tab-agent" aria-controls="panel-agent" aria-selected="true" tabindex="0">agent</button>
+            <button type="button" role="tab" id="tab-terminal" aria-controls="panel-terminal" aria-selected="false" tabindex="-1">terminal</button>
+          </div>
+          <div class="setup-panel">
+            <div id="panel-agent" role="tabpanel" aria-labelledby="tab-agent">
+              <div class="cmd-row">
+                <code>Set up Vault from <span class="url">{repo}</span> and read <span class="url">https://blood-vault.pages.dev/llms.txt</span>. Install the vault CLI, run vault init, and check the docs.</code>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy={agentPrompt}
+                  aria-label="Copy agent setup prompt"
+                >
+                  <span data-copy-label>copy</span>
+                </button>
+              </div>
+            </div>
+            <div id="panel-terminal" role="tabpanel" aria-labelledby="tab-terminal" hidden>
+              <div class="cmd-row">
+                <code><span class="cmd">curl -fsSL <span class="url">https://blood-vault.pages.dev/install</span> | sh</span>
+export PATH="$HOME/.local/bin:$PATH"
+vault init</code>
+                <button
+                  class="copy-btn"
+                  type="button"
+                  data-copy={terminalSetup}
+                  aria-label="Copy terminal setup commands"
+                >
+                  <span data-copy-label>copy</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="/docs/start/installation">install Vault</a>
+          <a class="btn btn-primary" href="/install">install Vault</a>
           <a class="btn" href="/docs">read the docs</a>
           <a class="btn" href={repo}>source on GitHub</a>
         </div>
@@ -330,6 +362,16 @@ migrations/0002_search.sql
           <div class="panel arch-map">
             <div class="arch-pulse" aria-hidden="true"></div>
             <div class="arch-canvas">
+              <button type="button" class="arch-node entry" data-arch-node aria-pressed="true"
+                data-kind="vault · binary"
+                data-name="vault (main)"
+                data-desc="The only package that composes live layers: config, auth, store and CLI. Resolves migrations from the repo, the installed share directory, or VAULT_MIGRATIONS_DIR."
+                data-caps="entrypoint · composes live layers"
+                data-doc="/docs/internals/architecture">
+                <span class="name">vault</span>
+                <span class="role">binary entrypoint · live layer wiring</span>
+                <span class="caps">wires everything</span>
+              </button>
               <button type="button" class="arch-node" data-arch-node
                 data-kind="domain · pure"
                 data-name="vault.domain"
@@ -410,38 +452,30 @@ migrations/0002_search.sql
                 <span class="role">parse · run</span>
                 <span class="caps">OS caps</span>
               </button>
-              <button type="button" class="arch-node entry" data-arch-node style="grid-column: 1 / -1"
-                data-kind="vault · binary"
-                data-name="vault (main)"
-                data-desc="The only package that composes live layers: config, auth, store and CLI. Resolves migrations from the repo, the installed share directory, or VAULT_MIGRATIONS_DIR."
-                data-caps="entrypoint · composes live layers"
-                data-doc="/docs/internals/architecture">
-                <span class="name">vault</span>
-                <span class="role">binary entrypoint · live layer wiring</span>
-                <span class="caps">wires everything</span>
-              </button>
             </div>
           </div>
 
           <aside class="panel arch-panel">
             <div class="arch-detail">
-              <span class="kind" data-arch-kind>domain · pure</span>
-              <h3 data-arch-name>vault.domain</h3>
+              <span class="kind" data-arch-kind>vault · binary</span>
+              <h3 data-arch-name>vault (main)</h3>
               <p data-arch-desc>
-                Models, validators and environment aliases. Pure data rules with zero
-                capabilities, reused by every layer above it.
+                The only package that composes live layers: config, auth, store and CLI.
+                Resolves migrations from the repo, the installed share directory, or
+                VAULT_MIGRATIONS_DIR.
               </p>
-              <code data-arch-caps>caps: []</code>
-              <a class="btn" data-arch-doc href="/docs/internals/architecture">Read architecture</a>
+              <code data-arch-caps>entrypoint · composes live layers</code>
             </div>
-            <div class="arch-legend">
-              <div><b>Outbound network</b><span>none — no HTTP client in the dependency tree</span></div>
-              <div><b>Storage</b><span>one SQLite file plus migrations</span></div>
-              <div><b>Secrets boundary</b><span>masked by default; --show or run child env only</span></div>
-              <div><b>Unlock cache</b><span>macOS login Keychain until vault lock</span></div>
-            </div>
+            <a class="btn arch-link" data-arch-doc href="/docs/internals/architecture">Read architecture</a>
           </aside>
         </div>
+        <p class="arch-legend-title">operational boundaries</p>
+          <div class="arch-legend">
+                <div><b>Outbound network</b><span>none — no HTTP client in the dependency tree</span></div>
+                <div><b>Storage</b><span>one SQLite file plus migrations</span></div>
+                <div><b>Secrets boundary</b><span>masked by default; --show or run child env only</span></div>
+                <div><b>Unlock cache</b><span>macOS login Keychain until vault lock</span></div>
+              </div>
       </div>
     </div>
   </section>
@@ -499,7 +533,7 @@ migrations/0002_search.sql
   <section class="band" id="artifacts" aria-labelledby="artifacts-title">
     <div class="shell band-grid">
       <aside class="band-rail">
-        <h2 id="artifacts-title"><span class="band-num">05 /</span> v0.1.0, built for two targets</h2>
+        <h2 id="artifacts-title"><span class="band-num">05 /</span> {latest.tag}, built for two targets</h2>
         <p class="band-note">
           Each archive contains the <code>vault</code> binary, the installer, the README and
           migrations. Every release ships <code>SHA256SUMS</code>.
@@ -507,18 +541,14 @@ migrations/0002_search.sql
       </aside>
       <div class="band-body">
         <div class="artifact-grid">
-          <div class="panel" style="padding: 0">
-            <p class="eyebrow">Linux · x86_64</p>
-            <h3 style="font-family: var(--font); font-size: 16px; margin: 8px 0 12px">blood-vault-linux-x86_64.tar.gz</h3>
-            <p class="hash">eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3</p>
-            <a class="btn" href={`${release}`} rel="noopener">Download from GitHub</a>
-          </div>
-          <div class="panel" style="padding: 0">
-            <p class="eyebrow">macOS · Apple Silicon</p>
-            <h3 style="font-family: var(--font); font-size: 16px; margin: 8px 0 12px">blood-vault-darwin-arm64.tar.gz</h3>
-            <p class="hash">533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd</p>
-            <a class="btn" href={`${release}`} rel="noopener">Download from GitHub</a>
-          </div>
+          {archives.map((asset) => (
+            <div class="panel" style="padding: 0">
+              <p class="eyebrow">{asset.name.includes('linux') ? 'Linux · x86_64' : asset.name.includes('darwin') ? 'macOS · Apple Silicon' : asset.name}</p>
+              <h3 style="font-family: var(--font); font-size: 16px; margin: 8px 0 12px">{asset.name}</h3>
+              <p class="hash">{asset.sha256 ?? 'checksum in SHA256SUMS'}</p>
+              <a class="btn" href={asset.downloadUrl} rel="noopener">Download from GitHub</a>
+            </div>
+          ))}
         </div>
         <p style="margin-top: 24px; color: var(--muted)">
           macOS Intel is not supported for prebuilt binaries: there is no prebuilt Blood
@@ -562,7 +592,7 @@ migrations/0002_search.sql
           <div class="install-box plain">
             <div class="bar">
               <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>install · v0.1.0</span>
+              <span>install · {latest.tag}</span>
             </div>
             <div class="cmd-row">
               <code>{install}</code>

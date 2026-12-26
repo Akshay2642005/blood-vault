@@ -4,6 +4,8 @@ Vault is a local secrets manager written in Blood. It stores projects, environme
 
 Website and documentation: https://blood-vault.pages.dev — [install guide](https://blood-vault.pages.dev/install), [documentation](https://blood-vault.pages.dev/docs), [artifacts](https://blood-vault.pages.dev/artifacts), [changelog](https://blood-vault.pages.dev/changelog).
 
+See [CHANGELOG.md](CHANGELOG.md) for release history.
+
 ## Requirements
 
 - Blood toolchain pinned by `workspace.blood` at `0.0.22`
