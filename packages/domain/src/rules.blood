@@ -1,22 +1,4 @@
-// Domain models and pure validation for the local Vault workspace.
 namespace vault.domain
-
-pub const VERSION: str = "0.1.0"
-
-pub const ENV_DEVELOPMENT: str = "development"
-pub const ENV_STAGING: str = "staging"
-pub const ENV_PRODUCTION: str = "production"
-pub const ENV_CUSTOM: str = "custom"
-
-pub const SYNC_NOT_ENABLED: str = "not_enabled"
-
-pub const TYPE_GENERIC: str = "generic"
-pub const TYPE_API_KEY: str = "api_key"
-pub const TYPE_PASSWORD: str = "password"
-pub const TYPE_SSH_KEY: str = "ssh_key"
-pub const TYPE_OAUTH_TOKEN: str = "oauth_token"
-pub const TYPE_CERTIFICATE: str = "certificate"
-pub const TYPE_DATABASE_URL: str = "database_url"
 
 pub fn normalize_environment(name: str) -> str {
     if name == "dev" { return "development".clone() }
@@ -90,87 +72,6 @@ pub fn valid_environment_type(t: str) -> bool {
     t == ENV_DEVELOPMENT || t == ENV_STAGING || t == ENV_PRODUCTION || t == ENV_CUSTOM
 }
 
-@derive(std.Eq, std.Show)
-pub struct ProjectConfig {
-    pub auto_rotate: bool = false
-    pub rotation_interval: i64 = 0
-    pub default_tags: Vec<str> = []
-    pub metadata: Vec<(str, str)> = []
-}
-
-@derive(std.Eq, std.Show)
-pub struct TeamMember {
-    pub user_id: str = ""
-    pub role: str = ""
-    pub scopes: Vec<str> = []
-}
-
-@derive(std.Eq, std.Show)
-pub struct Environment {
-    pub id: str = ""
-    pub project_id: str = ""
-    pub name: str = ""
-    pub env_type: str = ""
-    pub protected: bool = false
-    pub requires_mfa: bool = false
-}
-
-@derive(std.Eq, std.Show)
-pub struct Project {
-    pub id: str = ""
-    pub name: str = ""
-    pub description: str = ""
-    pub environments: Vec<Environment> = []
-    pub config: ProjectConfig = ProjectConfig {}
-    pub created_at: str = ""
-    pub created_by: str = ""
-    pub updated_at: str = ""
-    pub team: Vec<TeamMember> = []
-}
-
-@derive(std.Eq, std.Show)
-pub struct Secret {
-    pub id: str = ""
-    pub project_id: str = ""
-    pub environment: str = ""
-    pub key: str = ""
-    pub value: str = ""
-    pub secret_type: str = "generic"
-    pub tags: Vec<str> = []
-    pub metadata: Vec<(str, str)> = []
-    pub version: u64 = 1
-    pub previous_id: Option<str> = .None
-    pub created_at: str = ""
-    pub created_by: str = ""
-    pub updated_at: str = ""
-    pub updated_by: str = ""
-    pub expires_at: Option<str> = .None
-    pub rotate_at: Option<str> = .None
-    pub owner: str = ""
-    pub checksum: str = ""
-    pub sync_status: str = "not_enabled"
-    pub last_synced_at: Option<str> = .None
-}
-
-@derive(std.Eq, std.Show)
-pub struct SecretVersion {
-    pub id: str = ""
-    pub secret_id: str = ""
-    pub value: str = ""
-    pub version: u64 = 1
-    pub created_at: str = ""
-    pub created_by: str = ""
-    pub checksum: str = ""
-}
-
-@derive(std.Eq, std.Show)
-pub struct VaultMetadata {
-    pub version: u64 = 1
-    pub salt: str = ""
-    pub auth_hash: str = ""
-    pub created_at: str = ""
-    pub updated_at: str = ""
-}
 
 pub fn default_environments() -> Vec<Environment> {
     let out: Vec<Environment> = []
