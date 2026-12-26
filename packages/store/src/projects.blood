@@ -1,0 +1,112 @@
+namespace vault.store
+
+pub fn list_environments(project_id: str) -> Vec<vault.domain.Environment> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<EnvRow> = sql"SELECT id, project_id, name, type, protected, requires_mfa FROM environments WHERE project_id = $project_id ORDER BY name".query_as<EnvRow>()?
+    let out: Vec<vault.domain.Environment> = []
+    for row in rows {
+        out.push(vault.domain.Environment {
+            id: row.id.clone(),
+            project_id: row.project_id.clone(),
+            name: row.name.clone(),
+            env_type: row.env_type.clone(),
+            protected: row.protected != 0i64,
+            requires_mfa: row.requires_mfa != 0i64,
+        })
+    }
+    out
+}
+
+priv fn row_to_project(row: ProjectRow, move envs: Vec<vault.domain.Environment>) -> vault.domain.Project {
+    vault.domain.Project {
+        id: row.id.clone(),
+        name: row.name.clone(),
+        description: row.description.clone() ?? "".clone(),
+        environments: envs,
+        config: vault.domain.ProjectConfig {},
+        created_at: row.created_at.clone(),
+        created_by: row.created_by.clone(),
+        updated_at: row.updated_at.clone(),
+        team: [],
+    }
+}
+
+pub fn list_projects() -> Vec<vault.domain.Project> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<ProjectRow> = sql"SELECT id, name, CAST(description AS TEXT) AS description, CAST(config AS TEXT) AS config, created_at, created_by, updated_at FROM projects ORDER BY name".query_as<ProjectRow>()?
+    let out: Vec<vault.domain.Project> = []
+    for row in rows {
+        let envs = list_environments(row.id.clone())?
+        out.push(row_to_project(row, move envs))
+    }
+    out
+}
+
+pub fn find_project_by_name(name: str) -> Option<vault.domain.Project> needs { sql.Db } fails { sql.Error } {
+    let rows: Vec<ProjectRow> = sql"SELECT id, name, CAST(description AS TEXT) AS description, CAST(config AS TEXT) AS config, created_at, created_by, updated_at FROM projects WHERE name = $name".query_as<ProjectRow>()?
+    if rows.len() == 0u64 { return .None }
+    let row = rows[0u64]
+    let envs = list_environments(row.id.clone())?
+    .Some(row_to_project(row, move envs))
+}
+
+pub fn create_project(name: str, description: str, actor: str) -> vault.domain.Project needs { sql.Db, std.sys.Random, std.sys.Clock } fails { sql.Error, vault.crypto.CryptoError, StoreError } {
+    if vault.domain.validate_project_name(name) is .Err(_) { fail StoreError.Invalid }
+    if find_project_by_name(name.clone())? is .Some(_) { fail StoreError.Invalid }
+    let id = vault.crypto.random_hex(16u64)?
+    let now = now_iso()
+    let desc = description.clone()
+    let config = "{\"auto_rotate\":false,\"rotation_interval\":0,\"default_tags\":null,\"metadata\":null}".clone()
+    let _ = sql"INSERT INTO projects (id, name, description, config, created_at, created_by, updated_at) VALUES ($id, $name, $desc, $config, $now, $actor, $now)".exec()?
+    let envs = vault.domain.default_environments()
+    let saved_envs: Vec<vault.domain.Environment> = []
+    for env in envs {
+        let env_id = vault.crypto.random_hex(16u64)?
+        let env_name = env.name.clone()
+        let env_type = env.env_type.clone()
+        let protected_flag = if env.protected { 1i64 } else { 0i64 }
+        let mfa_flag = if env.requires_mfa { 1i64 } else { 0i64 }
+        let _ = sql"INSERT INTO environments (id, project_id, name, type, protected, requires_mfa) VALUES ($env_id, $id, $env_name, $env_type, $protected_flag, $mfa_flag)".exec()?
+        saved_envs.push(vault.domain.Environment {
+            id: env_id,
+            project_id: id.clone(),
+            name: env.name.clone(),
+            env_type: env.env_type.clone(),
+            protected: env.protected,
+            requires_mfa: env.requires_mfa,
+        })
+    }
+    vault.domain.Project {
+        id: id.clone(),
+        name: name.clone(),
+        description: description.clone(),
+        environments: saved_envs,
+        config: vault.domain.ProjectConfig {},
+        created_at: now.clone(),
+        created_by: actor.clone(),
+        updated_at: now.clone(),
+        team: [],
+    }
+}
+
+pub fn delete_project(name: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let project = find_project_by_name(name)?
+    if project is .None { return false }
+    let p = project ?? vault.domain.Project {}
+    let project_id = p.id.clone()
+    let _ = sql"DELETE FROM projects WHERE id = $project_id".exec()?
+    true
+}
+
+pub fn get_environment(project_id: str, env_name: str) -> Option<vault.domain.Environment> needs { sql.Db } fails { sql.Error } {
+    let normalized = vault.domain.normalize_environment(env_name)
+    let rows: Vec<EnvRow> = sql"SELECT id, project_id, name, type, protected, requires_mfa FROM environments WHERE project_id = $project_id AND name = $normalized".query_as<EnvRow>()?
+    if rows.len() == 0u64 { return .None }
+    let row = rows[0u64]
+    .Some(vault.domain.Environment {
+        id: row.id.clone(),
+        project_id: row.project_id.clone(),
+        name: row.name.clone(),
+        env_type: row.env_type.clone(),
+        protected: row.protected != 0i64,
+        requires_mfa: row.requires_mfa != 0i64,
+    })
+}
