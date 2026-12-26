@@ -1,0 +1,174 @@
+namespace vault.cli
+
+priv fn detect_format(path: str) -> Option<str> {
+    if path.ends_with(".env") { return .Some("env") }
+    if path.ends_with(".json") { return .Some("json") }
+    if path.ends_with(".yaml") || path.ends_with(".yml") { return .Some("yaml") }
+    .None
+}
+
+priv fn format_valid(fmt: str) -> bool {
+    fmt == "env" || fmt == "json" || fmt == "yaml"
+}
+
+priv fn parse_env_import(text: str) -> Vec<ImportSecret> {
+    let out: Vec<ImportSecret> = []
+    for raw_line in text.split("\n") {
+        let line = raw_line.trim()
+        if line.len() == 0u64 || line.starts_with("#") { continue }
+        let at = find_eq(line)
+        if at is .None { continue }
+        let pos = at ?? 0u64
+        let key = line[0u64..pos].trim()
+        let val_raw = line[pos + 1u64..].trim()
+        let val = val_raw.clone()
+        if val.len() >= 2u64 {
+            if (val.starts_with("\"") && val.ends_with("\"")) || (val.starts_with("'") && val.ends_with("'")) {
+                val = val[1u64..val.len() - 1u64].clone()
+            }
+        }
+        if key.len() > 0u64 {
+            out.push(ImportSecret {
+                key: key.clone(), value: val, secret_type: "generic".clone(), tags: [], metadata: [],
+            })
+        }
+    }
+    out
+}
+
+priv fn parse_structured_import(text: str) -> Vec<ImportSecret> needs { std.sys.Stdio } fails { CliError } {
+    let doc = yaml.parse(text) catch { _ => err_runtime<yaml.Doc>("failed to parse structured file")? }
+    let root = match doc.root_id() {
+        .Some(r) => r,
+        .None => { err_runtime<yaml.NodeId>("structured file has no root")? }
+    }
+    let out: Vec<ImportSecret> = []
+    if doc.kind(root) != yaml.NodeKind.Seq { err_runtime<()>("structured file must be an array")? }
+    let count = doc.child_count(root)
+    let i = 0u64
+    while i < count {
+        let item = match doc.at(root, i) {
+            .Some(id) => id,
+            .None => { err_runtime<yaml.NodeId>("invalid item in structured file")? }
+        }
+        let key_node = doc.get(item, "key")
+        let value_node = doc.get(item, "value")
+        if key_node is .None || value_node is .None { err_runtime<()>("structured item needs key and value")? }
+        let key = doc.as_str(key_node ?? item) ?? "".clone()
+        let value = doc.as_str(value_node ?? item) ?? "".clone()
+        let stype = if doc.get(item, "type") is .Some(tn) {
+            doc.as_str(tn) ?? "generic".clone()
+        } else { "generic".clone() }
+        let tags: Vec<str> = []
+        if doc.get(item, "tags") is .Some(tags_node) {
+            let tc = doc.child_count(tags_node)
+            let j = 0u64
+            while j < tc {
+                if doc.at(tags_node, j) is .Some(en) {
+                    if doc.as_str(en) is .Some(t) { tags.push(t.clone()) }
+                }
+                j += 1u64
+            }
+        }
+        out.push(ImportSecret { key: key, value: value, secret_type: stype, tags: tags, metadata: [] })
+        i += 1u64
+    }
+    out
+}
+
+priv fn format_export_env(project_id: str, env_name: str, secrets: Vec<vault.domain.Secret>, mask: bool) -> str {
+    let out = "# Exported from Vault\n# Project: ${project_id}, Environment: ${env_name}\n# Warning: This file contains sensitive information\n\n"
+    for secret in secrets {
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        let shown = if value.contains(" ") { "\"${value}\"".clone() } else { value }
+        out.push("${secret.key}=${shown}\n")
+    }
+    out
+}
+
+priv fn format_export_json(secrets: Vec<vault.domain.Secret>, include_meta: bool, mask: bool) -> str {
+    let out = "[\n"
+    let idx = 0u64
+    for secret in secrets {
+        if idx > 0u64 { out.push(",\n") }
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        out.push("  {\n")
+        out.push("    \"key\": \"${vault.store.json_escape(secret.key.clone())}\",\n")
+        out.push("    \"value\": \"${vault.store.json_escape(value)}\"")
+        if include_meta {
+            out.push(",\n    \"type\": \"${vault.store.json_escape(secret.secret_type.clone())}\"")
+            if secret.tags.len() > 0u64 {
+                out.push(",\n    \"tags\": [")
+                let ti = 0u64
+                for tag in secret.tags {
+                    if ti > 0u64 { out.push(", ") }
+                    out.push("\"${vault.store.json_escape(tag.clone())}\"")
+                    ti += 1u64
+                }
+                out.push("]")
+            }
+            if secret.metadata.len() > 0u64 {
+                out.push(",\n    \"metadata\": {")
+                let mi = 0u64
+                for pair in secret.metadata {
+                    if mi > 0u64 { out.push(", ") }
+                    out.push("\"${vault.store.json_escape(pair.0.clone())}\": \"${vault.store.json_escape(pair.1.clone())}\"")
+                    mi += 1u64
+                }
+                out.push("}")
+            }
+        }
+        out.push("\n  }")
+        idx += 1u64
+    }
+    out.push("\n]\n")
+    out
+}
+
+priv fn format_export_yaml(secrets: Vec<vault.domain.Secret>, include_meta: bool, mask: bool) -> str {
+    let out = ""
+    for secret in secrets {
+        let value = if mask { "********".clone() } else { secret.value.clone() }
+        out.push("- key: ${secret.key}\n  value: ${value}\n")
+        if include_meta {
+            out.push("  type: ${secret.secret_type}\n")
+            if secret.tags.len() > 0u64 {
+                out.push("  tags:\n")
+                for tag in secret.tags {
+                    out.push("    - ${tag}\n")
+                }
+            }
+            if secret.metadata.len() > 0u64 {
+                out.push("  metadata:\n")
+                for pair in secret.metadata {
+                    out.push("    ${pair.0}: ${pair.1}\n")
+                }
+            }
+        }
+    }
+    out
+}
+
+
+priv fn parse_epoch_seconds(text: str) -> Option<i64> {
+    if text.len() < 19u64 { return .None }
+    let bytes = std.bytes.of_str(text)
+    if bytes.len() < 19u64 { return .None }
+    let year = (bytes[0u64] - 48u8).to_i64() * 1000i64 + (bytes[1u64] - 48u8).to_i64() * 100i64 + (bytes[2u64] - 48u8).to_i64() * 10i64 + (bytes[3u64] - 48u8).to_i64()
+    let month = (bytes[5u64] - 48u8).to_i64() * 10i64 + (bytes[6u64] - 48u8).to_i64()
+    let day = (bytes[8u64] - 48u8).to_i64() * 10i64 + (bytes[9u64] - 48u8).to_i64()
+    let hour = (bytes[11u64] - 48u8).to_i64() * 10i64 + (bytes[12u64] - 48u8).to_i64()
+    let minute = (bytes[14u64] - 48u8).to_i64() * 10i64 + (bytes[15u64] - 48u8).to_i64()
+    let second = (bytes[17u64] - 48u8).to_i64() * 10i64 + (bytes[18u64] - 48u8).to_i64()
+    if month < 1i64 || month > 12i64 || day < 1i64 || day > 31i64 { return .None }
+    let y = year - if month <= 2i64 { 1i64 } else { 0i64 }
+    let era = if y >= 0i64 { y / 400i64 } else { (y - 399i64) / 400i64 }
+    let yoe = y - era * 400i64
+    let mp = month + if month > 2i64 { -3i64 } else { 9i64 }
+    let doy = (153i64 * mp + 2i64) / 5i64 + day - 1i64
+    let doe = yoe * 365i64 + yoe / 4i64 - yoe / 100i64 + doy
+    let days = era * 146097i64 + doe - 719468i64
+    let epoch = days * 86400i64 + hour * 3600i64 + minute * 60i64 + second
+        .Some(epoch)
+}
+
