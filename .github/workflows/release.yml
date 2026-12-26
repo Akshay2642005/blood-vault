@@ -30,8 +30,6 @@ jobs:
             target: linux-x86_64
           - runner: macos-15
             target: darwin-arm64
-          - runner: macos-15-intel
-            target: darwin-x86_64
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read

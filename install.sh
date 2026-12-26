@@ -28,7 +28,11 @@ case "$arch" in
 esac
 target="${os}-${arch}"
 case "$target" in
-  linux-x86_64|darwin-arm64|darwin-x86_64) ;;
+  linux-x86_64|darwin-arm64) ;;
+  darwin-x86_64)
+    echo "install.sh: prebuilt Blood toolchain is not available for macOS x86_64; install on Apple Silicon or build from source" >&2
+    exit 1
+    ;;
   *) echo "install.sh: unsupported target: $target" >&2; exit 1 ;;
 esac
 
