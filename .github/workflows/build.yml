@@ -1,0 +1,159 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  build.yml — build the Vault binary once on the default branch and produce an
+#  attested, checksummed artifact plus build-manifest.json.
+#
+#  Vault is a local-only CLI (docs/product.md): there is no server deployment,
+#  so nothing downstream rebuilds or deploys. Releases publish this same build
+#  contract via release.yml on `v*` tags.
+# ─────────────────────────────────────────────────────────────────────────────
+name: build
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if change detection says nothing deployable changed
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false # never cancel a release build
+
+permissions: {}
+
+env:
+  BLOOD_VERSION: "0.0.22"
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    outputs:
+      deployable: ${{ steps.ws.outputs.deployable }}
+      components: ${{ steps.d.outputs.components }}
+      reason: ${{ steps.d.outputs.reason }}
+      workspace: ${{ steps.ws.outputs.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: d
+        uses: ./.github/actions/detect-changes
+        with:
+          config: .github/change-detection.yml
+          event: ${{ github.event_name }}
+          fail-on-unmapped: "true"
+      - name: Decide whether to build
+        id: ws
+        shell: bash
+        env:
+          DEPLOYABLE: ${{ steps.d.outputs.deployable }}
+          COMPONENTS: ${{ steps.d.outputs.components }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          workspace=false
+          if [ -f workspace.blood ]; then workspace=true; fi
+          echo "workspace=${workspace}" >> "$GITHUB_OUTPUT"
+
+          if [ "${FORCE}" = "true" ]; then
+            echo "deployable=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Only the vault component produces a release binary; fixtures/ci
+          # changes stay validated by PR CI without rebuilding main.
+          case ",${COMPONENTS}," in
+            *,vault,*) : ;;
+            *) DEPLOYABLE=false ;;
+          esac
+
+          if [ "${DEPLOYABLE}" = "true" ] && [ "${workspace}" = "false" ]; then
+              echo "deployable=false" >> "$GITHUB_OUTPUT"
+            else
+              exit 1
+            fi
+          else
+            echo "deployable=${DEPLOYABLE}" >> "$GITHUB_OUTPUT"
+            if [ "${DEPLOYABLE}" = "false" ]; then
+              echo "::notice::no vault component change — build skipped"
+            fi
+          fi
+
+  build:
+    name: build vault
+    needs: gate
+    if: needs.gate.outputs.deployable == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write # provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-blood
+
+      - name: Compute version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+          BASE="$(git describe --tags --abbrev=0 2>/dev/null || echo 'v0.0.0')"
+          VERSION="${BASE#v}+${SHORT_SHA}"
+          {
+            echo "version=${VERSION}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: blood build vault.main
+        run: |
+          set -euo pipefail
+          blood build vault.main -o ./vault
+          chmod +x ./vault
+
+      - name: Smoke test the binary
+        run: bash .github/scripts/ci/smoke.sh ./vault
+
+      - name: Write build manifest
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          COMMIT: ${{ github.sha }}
+          BUILT_AT: ${{ steps.ver.outputs.built_at }}
+          BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
+          ARTIFACT_PATH: ./vault
+        run: node .github/scripts/ci/build-manifest.mjs
+
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: vault
+
+      - name: Upload binary and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-linux-amd64
+          path: |
+            vault
+            build-manifest.json
+          retention-days: 30
+
+      - name: Summarise
+        run: |
+          {
+            echo "## Build manifest"
+            echo '```json'
+            cat build-manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

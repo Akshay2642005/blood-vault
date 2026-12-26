@@ -1,0 +1,90 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  nightly-audit.yml — proves the pinned toolchain and compatibility contract
+#  still hold from a clean checkout.
+#
+#  Vault has no deployed environments to audit, so the nightly check verifies
+#  the risks that actually threaten this migration:
+#    • Blood 0.0.22 still installs and matches workspace.blood/package.lock
+#    • workspace manifests/capability guard still passes
+#    • blood check, lint, test, build, and binary smoke pass from scratch
+#
+# ─────────────────────────────────────────────────────────────────────────────
+name: nightly-audit
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-audit
+  cancel-in-progress: false
+
+env:
+  BLOOD_VERSION: "0.0.22"
+
+jobs:
+  audit:
+    name: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+
+      - uses: ./.github/actions/setup-blood
+
+      - name: Record toolchain version
+        run: blood --version | tee blood-version.txt
+
+      - name: Guard workspace manifests and capabilities
+        run: node .github/scripts/ci/guard-workspace.mjs
+
+      - name: blood check
+        if: hashFiles('workspace.blood') != ''
+        run: blood check
+
+      - name: blood lint
+        if: hashFiles('workspace.blood') != ''
+        run: blood lint
+
+      - name: blood test
+        if: hashFiles('workspace.blood') != ''
+        run: blood test
+
+      - name: blood build vault.main
+        if: hashFiles('workspace.blood') != ''
+        run: |
+          set -euo pipefail
+          blood build vault.main -o ./vault
+          chmod +x ./vault
+
+      - name: Smoke test the binary
+        if: hashFiles('workspace.blood') != ''
+        run: bash .github/scripts/ci/smoke.sh ./vault
+
+      - name: Publish audit summary
+        if: always()
+        env:
+          WORKSPACE_PRESENT: ${{ hashFiles('workspace.blood') != '' }}
+        run: |
+          {
+            echo "## Nightly audit"
+            echo ""
+            echo "| check | value |"
+            echo "|---|---|"
+            echo "| Blood toolchain | \`$(cat blood-version.txt 2>/dev/null || echo unknown)\` |"
+            echo "| workspace.blood present | \`${WORKSPACE_PRESENT}\` |"
+            echo "| commit | \`${GITHUB_SHA}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-audit-${{ github.run_id }}
+          path: blood-version.txt
+          retention-days: 90

@@ -1,0 +1,16 @@
+# Gitleaks configuration for Vault.
+#
+# The compatibility fixtures under testdata/vault-v1/ and the sentinel values in
+# Blood tests deliberately contain dummy passwords, keys, and encrypted blobs.
+# They are not real credentials. Everything else uses the default ruleset.
+title = "Vault gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dummy compatibility fixtures and sentinel secret tests are intentional"
+paths = [
+  '''^testdata/vault-v1/''',
+  '''^packages/.*_tests\.blood$''',
+]

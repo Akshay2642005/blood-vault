@@ -1,0 +1,128 @@
+# Change detection and component map for Blood Vault CI.
+version: 1
+
+ignore:
+  - "**/*.md"
+  - "LICENSE"
+  - ".gitignore"
+  - ".editorconfig"
+  - "docs/**"
+  - ".blood/**"
+
+shortcircuit:
+  - id: docs-only
+    reason: "Documentation only changes"
+    all-changed-match:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+  - id: ci-only
+    reason: "CI and automation only changes"
+    all-changed-match:
+      - ".github/**"
+      - ".gitleaks.toml"
+  - id: tooling-only
+    reason: "Local editor and tooling only changes"
+    all-changed-match:
+      - ".vscode/**"
+      - ".devcontainer/**"
+
+components:
+  vault:
+    description: "Vault local-only Blood workspace and CLI binary"
+    paths:
+      - "packages/**"
+      - "workspace.blood"
+      - "package.lock"
+      - "blood-lint.json"
+      - "testdata/**"
+      - "migrations/**"
+      - "install.sh"
+      - "scripts/**"
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: true
+    environments:
+      - local
+    rollback: "restore-previous-release"
+
+  domain:
+    description: "Vault domain models, validators, and aliases"
+    paths: ["packages/domain/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  crypto:
+    description: "Vault Argon2id, AES-GCM, SHA-256 helpers"
+    paths: ["packages/crypto/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  config:
+    description: "Vault YAML configuration loader"
+    paths: ["packages/config/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  auth:
+    description: "Vault password rules, Keychain and Touch ID helpers"
+    paths: ["packages/auth/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  store:
+    description: "Vault SQLite store, migrations, secrets, and search"
+    paths: ["packages/store/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  sqlite:
+    description: "Vault SQLite backup and restore helpers"
+    paths: ["packages/sqlite/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  ui:
+    description: "Vault terminal renderer and help"
+    paths: ["packages/ui/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  cli:
+    description: "Vault command line parser, commands, and transfer"
+    paths: ["packages/cli/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  vault-binary:
+    description: "Vault binary entrypoint and live layer wiring"
+    paths: ["packages/vault/**"]
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  fixtures:
+    description: "Encrypted compatibility fixtures and vectors"
+    paths:
+      - "testdata/vault-v1/**"
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
+  ci:
+    description: "CI workflows, actions, and scripts"
+    paths:
+      - ".github/**"
+      - ".gitleaks.toml"
+    stack: shell
+    owner: "@Akshay2642005"
+    deployable: false

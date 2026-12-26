@@ -1,0 +1,232 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  ci-pr.yml — pull-request validation for the Vault Blood workspace.
+#
+#  Design rules (adapted from the reference CI kit):
+#   • `gate` always runs and always reports. Skipped pipelines still satisfy
+#     required status checks, with an explicit reason in the summary.
+#   • Expensive jobs key off `needs.gate.outputs.*`, never scattered
+#     `if: github.event.*` guesswork.
+#   • Permissions are deny-all at workflow level; each job opts in.
+#   • Superseded PR runs cancel; main/master never cancel in-flight work.
+#     Blood gates skip with an explicit notice when docs or CI files change only.
+# ─────────────────────────────────────────────────────────────────────────────
+name: ci-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  merge_group:
+    types: [checks_requested]
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  BLOOD_VERSION: "0.0.22"
+
+jobs:
+  # ───────────────────────────────────────────────────────────────────────────
+  gate:
+    name: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run-ci: ${{ steps.d.outputs.run-ci }}
+      run-security: ${{ steps.d.outputs.run-security }}
+      deployable: ${{ steps.d.outputs.deployable }}
+      components: ${{ steps.d.outputs.components }}
+      matched: ${{ steps.d.outputs.matched }}
+      matrix: ${{ steps.d.outputs.matrix }}
+      reason: ${{ steps.d.outputs.reason }}
+      unmapped: ${{ steps.d.outputs.unmapped }}
+      workspace: ${{ steps.ws.outputs.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: d
+        uses: ./.github/actions/detect-changes
+        with:
+          config: .github/change-detection.yml
+          labels: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          draft: ${{ github.event.pull_request.draft == true }}
+          event: ${{ github.event_name }}
+          fail-on-unmapped: "true"
+
+      - name: Verify workspace manifest
+        id: ws
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f workspace.blood ]; then
+            echo "workspace=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "workspace=false" >> "$GITHUB_OUTPUT"
+            echo "::error::workspace.blood is missing"
+            exit 1
+          fi
+
+  check:
+    name: check
+    needs: gate
+    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-blood
+      - name: Guard workspace manifests and capabilities
+        run: node .github/scripts/ci/guard-workspace.mjs
+      - name: blood check
+        run: blood check
+
+  lint:
+    name: lint
+    needs: gate
+    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-blood
+      - name: blood lint
+        run: blood lint
+
+  test:
+    name: test
+    needs: gate
+    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-blood
+      - name: blood test
+        run: blood test
+
+  build:
+    name: build
+    needs: gate
+    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-blood
+      - name: blood build vault.main
+        run: |
+          set -euo pipefail
+          blood build vault.main -o ./vault
+          chmod +x ./vault
+      - name: Smoke test the binary
+        run: bash .github/scripts/ci/smoke.sh ./vault
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Security: PR-scoped. Deep scanning lives in security.yml (main + weekly).
+  # ───────────────────────────────────────────────────────────────────────────
+  dependency-review:
+    name: security / dependency-review
+    needs: gate
+    if: needs.gate.outputs.run-security == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-3.0, AGPL-3.0
+          comment-summary-in-pr: on-failure
+          vulnerability-check: true
+
+  secret-scan:
+    name: security / secret-scan
+    needs: gate
+    if: needs.gate.outputs.run-security == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ───────────────────────────────────────────────────────────────────────────
+  pr-summary:
+    name: pr-summary
+    needs: [gate, check, lint, test, build, dependency-review, secret-scan]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Aggregate the run
+        env:
+          GATE: ${{ needs.gate.result }}
+          GATE_REASON: ${{ needs.gate.outputs.reason }}
+          RUN_CI: ${{ needs.gate.outputs.run-ci }}
+          WORKSPACE: ${{ needs.gate.outputs.workspace }}
+          COMPONENTS: ${{ needs.gate.outputs.components }}
+          MATCHED: ${{ needs.gate.outputs.matched }}
+          CHECK: ${{ needs.check.result }}
+          LINT: ${{ needs.lint.result }}
+          TEST: ${{ needs.test.result }}
+          BUILD: ${{ needs.build.result }}
+          DEPS: ${{ needs.dependency-review.result }}
+          SECRETS: ${{ needs.secret-scan.result }}
+        run: |
+          verdict="pass"
+          for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${DEPS}" "${SECRETS}"; do
+            case "$r" in failure|cancelled) verdict="fail" ;; esac
+          done
+          {
+            echo "## PR validation — ${verdict}"
+            echo ""
+            echo "**Decision:** \`${GATE_REASON}\`"
+            echo "**Components:** \`${COMPONENTS:-none}\`"
+            echo "**Matched:** \`${MATCHED:-none}\`"
+            echo ""
+            echo "| job | result |"
+            echo "|---|---|"
+            echo "| gate | ${GATE} |"
+            echo "| check | ${CHECK} |"
+            echo "| lint | ${LINT} |"
+            echo "| test | ${TEST} |"
+            echo "| build | ${BUILD} |"
+            echo "| dependency-review | ${DEPS} |"
+            echo "| secret-scan | ${SECRETS} |"
+            if [ "${RUN_CI}" = "true" ] && [ "${WORKSPACE}" = "false" ]; then
+              echo ""
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$verdict" = "pass" ] || exit 1

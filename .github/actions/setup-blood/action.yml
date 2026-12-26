@@ -1,0 +1,33 @@
+name: Set up Blood
+description: >
+  Installs the pinned Blood toolchain to $HOME/.blood/bin and verifies the
+  version. The workspace pins the same version in workspace.blood and
+  package.lock, so CI never floats with upstream releases.
+author: Vault maintainers
+
+branding:
+  icon: terminal
+  color: red
+
+inputs:
+  version:
+    description: Pinned Blood toolchain version
+    required: false
+    default: "0.0.22"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Blood ${{ inputs.version }}
+      shell: bash
+      env:
+        BLOOD_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        installer="${RUNNER_TEMP:-/tmp}/blood-install.sh"
+        curl -fsSL \
+          "https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh" \
+          -o "$installer"
+        sh "$installer" --version "$BLOOD_VERSION"
+        echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+        "$HOME/.blood/bin/blood" --version

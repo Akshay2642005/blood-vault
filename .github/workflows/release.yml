@@ -1,0 +1,126 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Build and attest artifacts without publishing a GitHub release
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  BLOOD_VERSION: "0.0.22"
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x86_64
+          - runner: macos-14
+            target: darwin-arm64
+          - runner: macos-13
+            target: darwin-x86_64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-blood
+      - name: Guard workspace
+        run: node .github/scripts/ci/guard-workspace.mjs
+      - name: Check
+        run: blood check
+      - name: Lint
+        run: blood lint
+      - name: Test
+        run: blood test
+      - name: Build and verify version
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          blood build vault.main -o ./vault
+          chmod +x ./vault
+          pkg_version="$(sed -n 's/.*version: "\(.*\)"/\1/p' packages/vault/package.blood | head -n 1)"
+          expected="$pkg_version"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            expected="${GITHUB_REF_NAME#v}"
+          fi
+          if [ "$pkg_version" != "$expected" ]; then
+            echo "::error::package version $pkg_version does not match release version $expected"
+            exit 1
+          fi
+          echo "version=$expected" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        env:
+          EXPECTED_VERSION: ${{ steps.build.outputs.version }}
+        run: bash .github/scripts/ci/smoke.sh ./vault
+      - name: Package archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist staging
+          mkdir -p dist staging
+          cp vault staging/vault
+          cp install.sh staging/install.sh
+          cp README.md staging/README.md
+          cp -R migrations staging/migrations
+          tar -C staging -czf "dist/blood-vault-${{ matrix.target }}.tar.gz" vault install.sh README.md migrations
+      - name: Attest archive
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/blood-vault-${{ matrix.target }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/blood-vault-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish release
+    needs: build
+    if: github.ref_type == 'tag' && inputs.dry-run != true
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Compute checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum blood-vault-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "blood-vault $GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/blood-vault-*.tar.gz dist/SHA256SUMS --clobber

@@ -1,0 +1,167 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  security.yml — the security gate. Runs on PR (fast subset), default branch
+#  (full), weekly (drift + scorecard) and on demand.
+#
+#  Philosophy: findings that can block a release run on the PR. Informational
+#  findings run on a schedule. Every result lands in the Security tab and in
+#  the aggregate security gate summary.
+# ─────────────────────────────────────────────────────────────────────────────
+name: security
+
+on:
+  pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: "0 3 * * 1"        # Mondays 03:00 UTC — dependency + scorecard drift
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ── Workspace manifest and capability guard (Blood specs AC-W1..AC-W11) ──
+  manifest-guard:
+    name: manifest-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Guard Blood workspace manifests and capabilities
+        run: node .github/scripts/ci/guard-workspace.mjs
+
+  filesystem-scan:
+    name: filesystem-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Trivy filesystem + config scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          skip-dirs: testdata
+          format: sarif
+          output: trivy-fs.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  scorecard:
+    name: scorecard
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ossf/scorecard-action@v2.4.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: scorecard.sarif
+          category: scorecard
+
+  sbom:
+    name: sbom
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom-source.cdx.json
+          artifact-name: sbom-source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-source
+          path: sbom-source.cdx.json
+          retention-days: 400
+
+  gate:
+    name: security / gate
+    needs: [manifest-guard, filesystem-scan, secrets]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - name: Fail on critical or high findings
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_REF: ${{ github.ref }}
+          MANIFEST: ${{ needs.manifest-guard.result }}
+          FILESYSTEM: ${{ needs.filesystem-scan.result }}
+          SECRETS: ${{ needs.secrets.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          for r in "${MANIFEST}" "${FILESYSTEM}" "${SECRETS}"; do
+            if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then fail=1; fi
+          done
+          COUNT=$(gh api "repos/${GITHUB_REPOSITORY}/code-scanning/alerts?state=open&per_page=100" \
+            --jq '[.[] | select(.rule.security_severity_level=="critical" or .rule.security_severity_level=="high")] | length' 2>/dev/null || echo 0)
+          {
+            echo "## Security gate"
+            echo ""
+            echo "| job | result |"
+            echo "|---|---|"
+            echo "| manifest-guard | ${MANIFEST} |"
+            echo "| filesystem-scan | ${FILESYSTEM} |"
+            echo "| secrets | ${SECRETS} |"
+            echo "| open critical/high alerts | ${COUNT} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "${GIT_REF}" in
+            refs/heads/main|refs/heads/master)
+              if [ "${COUNT}" -gt 0 ]; then
+                echo "::error::${COUNT} open critical/high code-scanning alerts block release"
+                fail=1
+              fi
+              ;;
+          esac
+          exit "$fail"
