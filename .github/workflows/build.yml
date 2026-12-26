@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  build.yml — build the Vault binary once on the default branch and produce an
-#  attested, checksummed artifact plus build-manifest.json.
+#  checksummed artifact plus build-manifest.json.
 #
 #  Vault is a local-only CLI (docs/product.md): there is no server deployment,
 #  so nothing downstream rebuilds or deploys. Releases publish this same build
@@ -90,8 +90,6 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
-      id-token: write # provenance attestation
-      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,11 +129,6 @@ jobs:
           BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
           ARTIFACT_PATH: ./vault
         run: node .github/scripts/ci/build-manifest.mjs
-
-      - name: Attest build provenance (SLSA)
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: vault
 
       - name: Upload binary and manifest
         uses: actions/upload-artifact@v4

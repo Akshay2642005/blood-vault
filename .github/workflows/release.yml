@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: Build and attest artifacts without publishing a GitHub release
+        description: Build and package artifacts without publishing a GitHub release
         type: boolean
         default: true
 
@@ -33,8 +33,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,10 +79,6 @@ jobs:
           cp README.md staging/README.md
           cp -R migrations staging/migrations
           tar -C staging -czf "dist/blood-vault-${{ matrix.target }}.tar.gz" vault install.sh README.md migrations
-      - name: Attest archive
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/blood-vault-${{ matrix.target }}.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.target }}
