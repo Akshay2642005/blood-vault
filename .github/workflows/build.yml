@@ -74,15 +74,12 @@ jobs:
           esac
 
           if [ "${DEPLOYABLE}" = "true" ] && [ "${workspace}" = "false" ]; then
-              echo "deployable=false" >> "$GITHUB_OUTPUT"
-            else
-              exit 1
-            fi
-          else
-            echo "deployable=${DEPLOYABLE}" >> "$GITHUB_OUTPUT"
-            if [ "${DEPLOYABLE}" = "false" ]; then
-              echo "::notice::no vault component change — build skipped"
-            fi
+            echo "::error::deployable change requires workspace.blood"
+            exit 1
+          fi
+          echo "deployable=${DEPLOYABLE}" >> "$GITHUB_OUTPUT"
+          if [ "${DEPLOYABLE}" = "false" ]; then
+            echo "::notice::no vault component change — build skipped"
           fi
 
   build:
