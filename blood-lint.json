@@ -1,0 +1,20 @@
+{
+  "allow": [
+    "unwired_export",
+    "needless_clone",
+    "large_copy_struct",
+    "clone_in_loop",
+    "redundant_self_copy",
+    "while_push_grow",
+    "unmarked_copy",
+    "swappable_str_params",
+    "bool_param_flag",
+    "silent_try_discard",
+    "empty_catch_swallow",
+    "shadowed_param",
+    "silent_catch",
+    "unused_fails",
+    "unused_local",
+    "unused_needs"
+  ]
+}
