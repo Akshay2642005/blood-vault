@@ -1,0 +1,137 @@
+# Vault
+
+Vault is a local secrets manager written in Blood. It stores projects, environments, and encrypted secrets in one SQLite file, with optional local SQLite backup and restore. It has no network, sync, or Postgres features.
+
+## Requirements
+
+- Blood toolchain pinned by `workspace.blood` at `0.0.22`
+- Clang 16 or newer for native builds
+- SQLite FTS5 support through the Blood `sql.sqlite` package
+
+## Install
+
+Use the install script from a release web host or a GitHub raw URL:
+
+```sh
+curl -fsSL https://blood-vault.vercel.app/install | sh
+```
+
+or:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Akshay2642005/blood-vault/main/install.sh | sh
+```
+
+Choose a release with `VAULT_VERSION=0.1.0` or `--version 0.1.0`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
+
+After installing on a machine with an existing vault file, register the vault with the local Keychain:
+
+```sh
+vault register
+vault unlock
+vault lock
+```
+
+## Build and test
+
+```sh
+blood check
+blood test
+blood build vault.main -o ./vault
+```
+
+Run the binary with:
+
+```sh
+./vault --help
+./vault --version
+```
+
+All workspace packages live under `packages/`. SQLite migrations live in `migrations/` and are read at runtime.
+
+## Quick start
+
+```sh
+./vault init
+./vault project create myapp
+./vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+./vault get myapp/development/API_KEY
+./vault get myapp/development/API_KEY --show
+./vault list myapp/development
+./vault version myapp/dev/API_KEY
+./vault rotate myapp/development/API_KEY --length 32
+./vault search API_KEY
+./vault show myapp
+./vault diff myapp/development myapp/staging
+```
+
+Environment aliases normalize to canonical names: `dev` to `development`, `stage` to `staging`, and `prod` to `production`. Command aliases are `ls`, `pr`, `rm`, and `find`.
+
+## Transfer, run, backup, and restore
+
+```sh
+./vault export myapp/development -o secrets.env --mask
+./vault import myapp/staging secrets.env
+./vault run myapp/development --dry-run -- sh -c 'echo hello'
+./vault run myapp/development -- sh -c 'echo "$API_KEY"'
+./vault backup -o backup.db
+./vault restore backup.db --force
+```
+
+Exports are written atomically. Unmasked exports contain plaintext secrets and print a warning.
+
+## Configuration
+
+Default configuration is read from `~/.config/vault/config.yaml` unless `--config FILE` is given.
+
+```yaml
+storage:
+  primary:
+    type: sqlite
+    path: ~/.local/share/vault/vault.db
+  backup:
+    type: sqlite
+    path: ~/.local/share/vault/vault.backup.db
+```
+
+Legacy flat keys `storage.type` and `storage.path` still override the primary path. Only SQLite is supported. Old sync and Postgres keys are ignored.
+
+Set `VAULT_MIGRATIONS_DIR` to point at a different migrations folder. The default is `migrations`.
+
+## Compatibility
+
+Existing Go era vault databases open without migration. The schema version 1 layout, Argon2id parameters, AES-256-GCM envelope, checksums, and export shapes are preserved. Old sync tables and columns are left untouched. See `docs/UPGRADE.md` and `docs/architecture.md`.
+
+## Exit codes
+
+- `0` success, help, version, completion, empty list or search, and dry run
+- `1` runtime, lookup, configuration, or input file failure
+- `2` usage error
+- `vault run` returns the child exit status, or 128 plus the signal number
+
+## Security
+
+- Master passwords are never stored, and prompts do not echo input.
+- Secret values are masked by default and appear only with `--show` or in the `vault run` child environment.
+- Errors and verbose output never include secret values.
+- Backup, restore, and export write regular files. Backup files preserve permissions where supported.
+- Blood crypto libraries are pre alpha and unaudited. Treat this repository as a local development tool, not a production security boundary.
+
+## Lock, unlock, and agents
+
+Vault caches the derived key and a session key in the macOS login Keychain so commands do not ask for the master password every time.
+
+```sh
+./vault unlock
+./vault lock
+./vault lock --forget
+```
+
+`vault unlock` asks for Touch ID when biometrics are available and a cached master key exists. If Touch ID is unavailable or fails, it falls back to the master password. After a successful unlock, any process under the same OS user, including coding agents, can run vault commands without a password prompt until the session is locked.
+
+`vault lock` removes the cached session key. The next command must run `vault unlock` or enter the master password interactively. `vault lock --forget` also removes the cached master key. `init` caches both keys after creating a vault. A password unlock also caches both keys for later commands.
+
+Environment flags for tests and automation:
+
+- `VAULT_NO_KEYCHAIN=1` disables all Keychain reads and writes.
+- `VAULT_NO_TOUCH_ID=1` skips the Touch ID prompt and uses the password flow.
