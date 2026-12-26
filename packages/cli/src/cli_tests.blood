@@ -1,0 +1,12 @@
+test "completion lists key commands" {
+    let script = vault.cli.completion_script("bash".clone()) ?? "".clone()
+    assert script.contains("unlock")
+    assert script.contains("lock")
+    assert script.contains("register")
+}
+
+test "prescan reads config option" {
+    let args: Vec<str> = ["--config".clone(), "my.yaml".clone(), "list".clone()]
+    let found = vault.cli.prescan_config(args)
+    std.test.assert_eq("config path", "my.yaml".clone(), found ?? "".clone())
+}
