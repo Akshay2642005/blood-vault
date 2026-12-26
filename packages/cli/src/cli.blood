@@ -141,7 +141,6 @@ pub fn dispatch(
     std.sys.Clock,
     std.sys.Random,
     std.sys.Process,
-    sql.sqlite.Sqlite,
 } {
     try {
         run_dispatch(args, config)?
@@ -391,7 +390,7 @@ priv fn run_dispatch(
     config: vault.config.Config,
 ) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let (tokens, globals) = split_globals(args)?
     if globals.help {

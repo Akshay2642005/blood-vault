@@ -50,8 +50,8 @@ pub fn backup_file_name() -> str needs { std.sys.Clock } {
 pub fn backup_to(
     primary_path: str,
     destination: str,
-) needs { std.sys.Fs, sql.sqlite.Sqlite } fails { sql.Error, std.sys.IoError } {
-    let _ = sql.sqlite.Sqlite.wal_checkpoint_mode(.Truncate)?
+) needs { std.sys.Fs, sql.Db } fails { sql.Error, std.sys.IoError } {
+    sql.exec_script("PRAGMA wal_checkpoint(TRUNCATE)")?
     let bytes = std.sys.Fs.read(primary_path)?
     std.sys.Fs.write_atomic(destination, bytes)?
 }

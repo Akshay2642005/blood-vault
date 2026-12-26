@@ -25,7 +25,7 @@ priv fn handle_init(rest: Vec<str>, globals: Globals, config: vault.config.Confi
 
 priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [
         value_spec("--type"), value_spec("--tags"),
@@ -89,7 +89,7 @@ priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config
 
 priv fn handle_get(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [bool_spec("--show"), bool_spec("--json")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault get <project>/<environment>/<key> [--show] [--json]")? }
@@ -131,7 +131,7 @@ priv fn handle_get(rest: Vec<str>, globals: Globals, config: vault.config.Config
 
 priv fn handle_list(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault list [project[/environment]]")? }
@@ -182,7 +182,7 @@ priv fn handle_list(rest: Vec<str>, globals: Globals, config: vault.config.Confi
 
 priv fn handle_delete(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault delete <project>/<environment>/<key>")? }
@@ -201,7 +201,7 @@ priv fn handle_delete(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     if rest.len() == 0u64 { err_usage<()>("usage: vault project <create|list|delete> ...")? }
     let sub = rest[0u64]
@@ -245,7 +245,7 @@ priv fn handle_project(rest: Vec<str>, globals: Globals, config: vault.config.Co
 
 priv fn handle_version(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 { err_usage<()>("usage: vault version <project>/<environment>/<key>")? }
@@ -276,7 +276,7 @@ priv fn handle_version(rest: Vec<str>, globals: Globals, config: vault.config.Co
 
 priv fn handle_rotate(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [value_spec("--length"), value_spec("--value"), value_spec("--tags"), value_spec("--type")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault rotate <project>/<environment>/<key> [--length N] [--value V]")? }
@@ -310,7 +310,7 @@ priv fn handle_rotate(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_import(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [value_spec("--format"), bool_spec("--overwrite"), bool_spec("--skip-errors")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 2u64 { err_usage<()>("usage: vault import <project>/<environment> <file> [--format env|json|yaml] [--overwrite] [--skip-errors]")? }
@@ -384,7 +384,7 @@ priv fn handle_import(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [value_spec("--output"), value_spec("--format"), bool_spec("--mask"), bool_spec("--include-meta")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault export <project>/<environment> --output <file> [--format env|json|yaml] [--mask] [--include-meta]")? }
@@ -429,7 +429,7 @@ priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_search(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [bool_spec("--all"), value_spec("--project"), value_spec("--limit")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault search <query> [--project <name>] [--limit N]")? }
@@ -480,7 +480,7 @@ priv fn handle_search(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_show(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 || p.pos.len() > 1u64 { err_usage<()>("usage: vault show [project]")? }
@@ -538,7 +538,7 @@ priv fn handle_show(rest: Vec<str>, globals: Globals, config: vault.config.Confi
 
 priv fn handle_diff(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.trailing.len() > 0u64 || p.pos.len() != 2u64 { err_usage<()>("usage: vault diff <project>/<environment> <environment> | vault diff <project>/<env1> <project>/<env2>")? }
@@ -588,7 +588,7 @@ priv fn handle_diff(rest: Vec<str>, globals: Globals, config: vault.config.Confi
 
 priv fn handle_backup(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [value_spec("--output")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 0u64 { err_usage<()>("usage: vault backup [--output <file|directory>]")? }
@@ -621,7 +621,7 @@ priv fn handle_backup(rest: Vec<str>, globals: Globals, config: vault.config.Con
 
 priv fn handle_restore(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let p = parse_command(rest, [bool_spec("--force")])?
     if p.trailing.len() > 0u64 || p.pos.len() != 1u64 { err_usage<()>("usage: vault restore <file> --force")? }
@@ -639,7 +639,7 @@ priv fn handle_restore(rest: Vec<str>, globals: Globals, config: vault.config.Co
     0u8
 }
 
-priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite } fails { CliError } {
+priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
         err_usage<()>("usage: vault unlock")?
@@ -737,7 +737,7 @@ priv fn handle_register(rest: Vec<str>, globals: Globals, config: vault.config.C
 
 priv fn handle_run(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
-    std.sys.Clock, std.sys.Random, std.sys.Process, sql.sqlite.Sqlite,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
     let before: Vec<str> = []
     let after: Vec<str> = []
