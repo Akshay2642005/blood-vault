@@ -374,6 +374,8 @@ body {
 }
 
 .sl-markdown-content pre {
+  width: fit-content;
+  max-width: 100%;
   margin: 1.5em 0 0;
   padding: 18px 20px;
   border: 0;
@@ -394,16 +396,24 @@ body {
 
 /* Expressive Code blocks: plain #151514 code surface, no frame chrome. */
 .sl-markdown-content .expressive-code {
+  width: fit-content;
+  max-width: 100%;
   margin: 1.5em 0 0;
 }
 
 .sl-markdown-content .expressive-code .frame {
-  padding: 18px 20px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 18px 56px 18px 20px;
   border: 0 !important;
   border-radius: 5px !important;
   background: #151514 !important;
   box-shadow: none !important;
   overflow-x: auto;
+  --ec-frm-inlBtnFg: #8a8a8a;
+  --ec-frm-inlBtnBrdOpa: 0;
+  --ec-frm-tooltipSuccessBg: #2a1016;
+  --ec-frm-tooltipSuccessFg: #ff4258;
 }
 
 .sl-markdown-content .expressive-code .frame::before,
@@ -442,7 +452,41 @@ body {
 }
 
 .sl-markdown-content .expressive-code .copy {
+  display: block !important;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+}
+
+.sl-markdown-content .expressive-code .copy button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  opacity: 1 !important;
+  background: transparent !important;
+}
+
+.sl-markdown-content .expressive-code .copy button div {
   display: none !important;
+}
+
+.sl-markdown-content .expressive-code .copy button::after {
+  margin: 6px;
+  background-color: #8a8a8a;
+}
+
+.sl-markdown-content .expressive-code .copy button:hover::after,
+.sl-markdown-content .expressive-code .copy button:focus::after {
+  background-color: #ff4258;
+}
+
+.sl-markdown-content .expressive-code .copy .feedback {
+  background-color: #2a1016 !important;
+  color: #ff4258 !important;
 }
 
 .sl-markdown-content .expressive-code .ec-line span,
