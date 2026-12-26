@@ -1059,6 +1059,7 @@ a.hl:hover {
 .film {
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-rows: var(--film-row-h, auto) auto;
   column-gap: clamp(24px, 3vw, 44px);
   row-gap: 20px;
   align-items: start;
@@ -1107,6 +1108,7 @@ a.hl:hover {
 }
 
 .terminal {
+  position: relative;
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
@@ -1126,16 +1128,13 @@ a.hl:hover {
 }
 
 .term-body {
-  display: grid;
+  display: block;
 }
 
-.term-body > [data-film-scene] {
-  grid-area: 1 / 1;
-  align-self: start;
-}
-
-.term-body > [data-film-scene][hidden] {
-  display: block !important;
+.term-body-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
   visibility: hidden;
   pointer-events: none;
 }
@@ -2180,6 +2179,7 @@ a.hl:hover {
 
   .film {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     gap: 24px;
   }
 

@@ -330,6 +330,32 @@ document.querySelectorAll<HTMLElement>("[data-film]").forEach((root) => {
     playCue("reveal");
   });
   render();
+
+  const terminal = root.querySelector<HTMLElement>(".terminal");
+  const body = root.querySelector<HTMLElement>(".term-body");
+  const reserveHeight = () => {
+    if (!terminal || !body) return;
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      root.style.removeProperty("--film-row-h");
+      return;
+    }
+    const active = scenes.find((scene) => !scene.hidden);
+    if (!active) return;
+    const probe = body.cloneNode(true) as HTMLElement;
+    probe.classList.add("term-body-probe");
+    const probeScenes = Array.from(probe.querySelectorAll<HTMLElement>("[data-film-scene]"));
+    probeScenes.forEach((scene) => scene.removeAttribute("hidden"));
+    probe.style.width = `${body.getBoundingClientRect().width}px`;
+    terminal.appendChild(probe);
+    const maxScene = Math.max(...probeScenes.map((scene) => scene.getBoundingClientRect().height));
+    probe.remove();
+    const chrome = terminal.getBoundingClientRect().height - active.getBoundingClientRect().height;
+    root.style.setProperty("--film-row-h", `${Math.ceil(maxScene + chrome)}px`);
+  };
+
+  reserveHeight();
+  window.addEventListener("resize", reserveHeight);
+  if (document.fonts?.ready) void document.fonts.ready.then(reserveHeight);
 });
 
 /* ---------- Architecture map ---------- */
