@@ -1,0 +1,39 @@
+namespace vault.ui
+
+pub fn render_help() -> str {
+    r#"vault <command> [options]
+
+Commands:
+  init                              Initialize a new vault
+  unlock                            Unlock with Touch ID or password and cache the session
+  lock [--forget]                   Lock and clear cached session or forget master key
+  register                          Register this vault on this machine
+  set <project>/<env>/<key> [value] Set a secret
+  get <project>/<env>/<key>         Show a secret (masked by default)
+  list [project[/env]]              List projects, environments, or secrets
+  delete <project>/<env>/<key>      Delete a secret
+  project <create|list|delete> ...  Manage projects
+  version <project>/<env>/<key>     Show secret version history
+  rotate <project>/<env>/<key>      Rotate a secret value
+  import <project>/<env> <file>     Import secrets from env, JSON, or YAML
+  export <project>/<env> -o <file>  Export secrets to env, JSON, or YAML
+  run <project>/<env> -- <cmd...>   Run a command with secrets in its env
+  search <query>                    Search secret metadata
+  show [project]                    Show a local dashboard
+  diff <project>/<env1> <env2>      Compare secret metadata
+  backup [-o <file|dir>]            Make a consistent local backup
+  restore <file> --force            Restore from a backup
+  completion <shell>                Print shell completion script
+  help [command]                    Show this help
+
+Global options:
+  --config <file>                   Config file path
+  --color <auto|always|never>       Color output mode
+  --no-color                        Disable color
+  --verbose, -v                     Verbose output
+  --help, -h                        Show help
+  --version, -V                     Show binary version (0.1.0)
+
+Exit codes: 0 success, 1 runtime or lookup error, 2 usage error."#
+}
+
