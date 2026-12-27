@@ -28,17 +28,17 @@ packages/
 
 ## Package responsibilities and capabilities
 
-| Package | Role | Declared capabilities |
-|---|---|---|
-| `vault.domain` | Pure models, validators, environment aliases, default environments | none |
-| `vault.crypto` | Argon2id key derivation, AES-256-GCM sealing, SHA-256 checksums, auth hashes, random hex and base64 tokens | `.Random` |
-| `vault.config` | YAML parsing, defaults, legacy flat keys, tilde expansion, local-only validation | `.Fs`, `.Env` |
-| `vault.auth` | Password policy, `PasswordPrompt` service with live no-echo prompt, Keychain and Touch ID helpers | `.Stdio`, `.Tty`, `.Process`, `.Env`, `.Fs` |
-| `vault.store` | Migrations, project/environment/secret/version SQL operations, FTS search, JSON helpers | `.Clock`, `.Random`, `.Fs` |
-| `vault.sqlite` | SQLite header and vault detection, WAL checkpoint, backup, restore and pre-restore copy | `.Clock`, `.Random`, `.Fs`, `.Stdio` |
-| `vault.ui` | Pure renderer: help, errors, success lines, secret views, lists, dashboard, diff, dry run, palette, sanitizer | none |
-| `vault.cli` | Strict option parser, command dispatch, handlers, env/JSON/YAML transfer, `run` child process | `.Clock`, `.Random`, `.Fs`, `.Env`, `.Stdio`, `.Tty`, `.Process`, `.Scheduler` |
-| `vault` | Binary entry, early exits, config pre-scan, migrations, live `provide` stack | `.Fs`, `.Env`, `.Stdio`, `.Tty`, `.Clock`, `.Random`, `.Process`, `.Scheduler` |
+| Package        | Role                                                                                                          | Declared capabilities                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `vault.domain` | Pure models, validators, environment aliases, default environments                                            | none                                                                           |
+| `vault.crypto` | Argon2id key derivation, AES-256-GCM sealing, SHA-256 checksums, auth hashes, random hex and base64 tokens    | `.Random`                                                                      |
+| `vault.config` | YAML parsing, defaults, legacy flat keys, tilde expansion, local-only validation                              | `.Fs`, `.Env`                                                                  |
+| `vault.auth`   | Password policy, `PasswordPrompt` service with live no-echo prompt, Keychain and Touch ID helpers             | `.Stdio`, `.Tty`, `.Process`, `.Env`, `.Fs`                                    |
+| `vault.store`  | Migrations, project/environment/secret/version SQL operations, FTS search, JSON helpers                       | `.Clock`, `.Random`, `.Fs`                                                     |
+| `vault.sqlite` | SQLite header and vault detection, WAL checkpoint, backup, restore and pre-restore copy                       | `.Clock`, `.Random`, `.Fs`, `.Stdio`                                           |
+| `vault.ui`     | Pure renderer: help, errors, success lines, secret views, lists, dashboard, diff, dry run, palette, sanitizer | none                                                                           |
+| `vault.cli`    | Strict option parser, command dispatch, handlers, env/JSON/YAML transfer, `run` child process                 | `.Clock`, `.Random`, `.Fs`, `.Env`, `.Stdio`, `.Tty`, `.Process`, `.Scheduler` |
+| `vault`        | Binary entry, early exits, config pre-scan, migrations, live `provide` stack                                  | `.Fs`, `.Env`, `.Stdio`, `.Tty`, `.Clock`, `.Random`, `.Process`, `.Scheduler` |
 
 No package requests `.Net`. There is no FFI or `std.Unsafe`. Only `packages/vault` composes live services; libraries receive services through Blood `needs`, and tests replace them with in-memory SQLite, in-memory files, fixed clocks, fixed environments, captured stdio, and scripted prompts.
 
@@ -111,14 +111,14 @@ Go-era rows may store JSON `description`, `config`, `tags`, and `metadata` as BL
 
 Parameters are fixed for byte compatibility with Go Vault:
 
-| Operation | Implementation |
-|---|---|
-| Key derivation | Argon2id, memory `65536` KiB, time `3`, parallelism `4`, output `32` bytes; salt `32` random bytes |
-| Auth hash | Base64 of SHA-256 of derived key; verified with constant-time comparison |
-| Value encryption | AES-256-GCM with random 12-byte nonce, no additional authenticated data; stored as base64 of nonce followed by ciphertext and tag |
-| Checksum | Base64 of SHA-256 of plaintext |
-| Random generation | `std.sys.Random` bytes, hex IDs (16 bytes), standard padded base64 tokens |
-| Wipe | `vault.crypto.wipe` zeroizes byte buffers where supported |
+| Operation         | Implementation                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Key derivation    | Argon2id, memory `65536` KiB, time `3`, parallelism `4`, output `32` bytes; salt `32` random bytes                                |
+| Auth hash         | Base64 of SHA-256 of derived key; verified with constant-time comparison                                                          |
+| Value encryption  | AES-256-GCM with random 12-byte nonce, no additional authenticated data; stored as base64 of nonce followed by ciphertext and tag |
+| Checksum          | Base64 of SHA-256 of plaintext                                                                                                    |
+| Random generation | `std.sys.Random` bytes, hex IDs (16 bytes), standard padded base64 tokens                                                         |
+| Wipe              | `vault.crypto.wipe` zeroizes byte buffers where supported                                                                         |
 
 Failed decrypts, invalid base64, short ciphertexts, wrong key sizes, and checksum mismatches return typed errors without plaintext.
 
