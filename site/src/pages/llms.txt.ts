@@ -126,6 +126,7 @@ Legacy flat keys \`storage.type\` and \`storage.path\` still override the primar
 - FAQ: https://blood-vault.pages.dev/docs/faq
 - Artifacts: https://blood-vault.pages.dev/artifacts
 - Changelog: https://blood-vault.pages.dev/changelog
+- Roadmap: https://blood-vault.pages.dev/roadmap
 
 ## Source
 

@@ -1,0 +1,98 @@
+---
+import { marked } from 'marked';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import releaseData from '../data/releases.json';
+import { kanbanColumns } from '../data/roadmap';
+import roadmapMarkdown from '../data/roadmap-content.md?raw';
+
+const latest = releaseData.latest;
+const rendered = marked.parse(roadmapMarkdown, { gfm: true }) as string;
+const roadmapHtml = rendered
+  .replace(/<table>/g, '<div class="table-wrap"><table>')
+  .replace(/<\/table>/g, '</table></div>');
+const totalCards = kanbanColumns.reduce((total, column) => total + column.cards.length, 0);
+---
+
+<SiteLayout
+  title="Roadmap"
+  description="Vault's public roadmap: what is in progress, what is in the backlog, and what shipped in v0.1.0. Harden Vault first; broker agents second."
+>
+  <section class="page-hero">
+    <div class="shell">
+      <p class="eyebrow">Roadmap · {latest.tag} · pre-alpha</p>
+      <h1>Harden Vault first.<br />Broker agents second.</h1>
+      <p class="lede">
+        Vault's roadmap is ordered by trust, not dates. Ship a safe local vault, make the CLI a
+        real Unix tool, prove it with tests and an independent review — and only then broaden
+        the surface toward agents and platform parity.
+      </p>
+      <div class="hero-actions" style="margin-top: 22px">
+        <a class="btn btn-primary" href="#board">See the board</a>
+        <a class="btn" href="#roadmap">Read the full roadmap</a>
+        <a class="btn" href="/changelog">Changelog</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="board">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Board · {totalCards} items</p>
+          <h2>What is in progress, next, and shipped.</h2>
+        </div>
+        <p>
+          A compact view of the working roadmap. Every card maps to a roadmap ID with acceptance
+          criteria in the full roadmap below; <span class="roadmap-inline-hl">P0</span> items block
+          the next release gate.
+        </p>
+      </div>
+
+      <div class="kanban">
+        {kanbanColumns.map((column) => (
+          <section class={`kanban-col kanban-${column.id}`} aria-labelledby={`kanban-${column.id}`}>
+            <div class="kanban-head">
+              <h3 id={`kanban-${column.id}`}>{column.title}</h3>
+              <span class="kanban-count">{String(column.cards.length).padStart(2, '0')}</span>
+            </div>
+            <p class="kanban-note">{column.note}</p>
+            <div class="kanban-list">
+              {column.cards.map((card) => (
+                <article class="kanban-card">
+                  <div class="kanban-card-top">
+                    <span class="kanban-meta">{card.meta}</span>
+                    {card.priority && <span class="kanban-priority">{card.priority}</span>}
+                  </div>
+                  <h4>{card.title}</h4>
+                  <p>{card.description}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <p class="kanban-footnote">
+        Statuses reflect the public roadmap as of 2026-12-27. Items move left to right only when
+        their gate evidence is merged; completed work ships with a tagged release and changelog
+        entry.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="roadmap">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Full roadmap</p>
+          <h2>Phases, gates, and acceptance criteria.</h2>
+        </div>
+        <p>
+          The complete contributor-facing roadmap: principles and non-goals, current gaps,
+          deepening candidates, phased deliverables, release gates, risks, open decisions, and
+          the first 30/90-day backlog.
+        </p>
+      </div>
+      <div class="roadmap-doc" set:html={roadmapHtml}></div>
+    </div>
+  </section>
+</SiteLayout>

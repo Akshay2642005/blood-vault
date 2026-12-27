@@ -2367,3 +2367,320 @@ a.hl:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Roadmap page. */
+.roadmap-inline-hl {
+  display: inline-block;
+  padding: .02em .32em .06em;
+  background: var(--red);
+  color: var(--ground);
+  font-size: .86em;
+  font-weight: 500;
+  letter-spacing: .04em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.kanban {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+  margin-top: 30px;
+}
+
+.kanban-col {
+  min-width: 0;
+}
+
+.kanban-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--faint);
+}
+
+.kanban-head h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: .86em;
+  font-weight: 500;
+  letter-spacing: .08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.kanban-count {
+  color: var(--dim);
+  font-size: .76em;
+  letter-spacing: .06em;
+}
+
+.kanban-in-progress .kanban-head {
+  border-bottom-color: var(--red);
+}
+
+.kanban-in-progress .kanban-head h3 {
+  color: var(--red-hi);
+}
+
+.kanban-note {
+  margin-top: 10px;
+  color: var(--dim);
+  font-size: .76em;
+  line-height: 1.5;
+}
+
+.kanban-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.kanban-card {
+  padding: 14px 16px 16px;
+  border: 1px solid #1e1e21;
+  background: #0d0e10;
+  transition: border-color .14s ease, background .14s ease;
+}
+
+.kanban-card:hover {
+  border-color: var(--faint);
+  background: #111214;
+}
+
+.kanban-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kanban-meta {
+  color: var(--dim);
+  font-size: .72em;
+  letter-spacing: .04em;
+  line-height: 1.45;
+}
+
+.kanban-priority {
+  flex: none;
+  color: var(--red-hi);
+  font-size: .68em;
+  font-weight: 500;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.kanban-card h4 {
+  margin-top: 10px;
+  color: var(--ink);
+  font-size: .95em;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.kanban-card p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: .86em;
+  line-height: 1.65;
+}
+
+.kanban-completed .kanban-head {
+  border-bottom-color: var(--dim);
+}
+
+.kanban-footnote {
+  margin-top: 24px;
+  max-width: 68ch;
+  color: var(--dim);
+  font-size: .84em;
+  line-height: 1.65;
+}
+
+.roadmap-doc {
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.78;
+}
+
+.roadmap-doc > :first-child {
+  margin-top: 0;
+}
+
+.roadmap-doc h2,
+.roadmap-doc h3,
+.roadmap-doc h4 {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.roadmap-doc h2 {
+  margin: 2.4em 0 .7em;
+  font-size: 1.3em;
+  letter-spacing: .04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.roadmap-doc h3 {
+  margin: 2em 0 .5em;
+  font-size: 1.06em;
+  line-height: 1.5;
+}
+
+.roadmap-doc h4 {
+  margin: 1.6em 0 .4em;
+  font-size: .98em;
+}
+
+.roadmap-doc p,
+.roadmap-doc ul,
+.roadmap-doc ol,
+.roadmap-doc blockquote,
+.roadmap-doc .table-wrap {
+  margin-top: 1.05em;
+}
+
+.roadmap-doc p:first-child {
+  margin-top: 0;
+}
+
+.roadmap-doc ul,
+.roadmap-doc ol {
+  padding-left: 1.4em;
+}
+
+.roadmap-doc ul {
+  list-style: disc;
+}
+
+.roadmap-doc ol {
+  list-style: decimal;
+}
+
+.roadmap-doc li {
+  line-height: 1.72;
+}
+
+.roadmap-doc li + li {
+  margin-top: .4em;
+}
+
+.roadmap-doc li > ul,
+.roadmap-doc li > ol {
+  margin-top: .3em;
+}
+
+.roadmap-doc strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.roadmap-doc code {
+  padding: .08em .32em;
+  border-radius: 3px;
+  background: #151514;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: .92em;
+  overflow-wrap: anywhere;
+}
+
+.roadmap-doc pre {
+  margin-top: 1.3em;
+  padding: 18px 20px;
+  border-radius: 5px;
+  background: #151514;
+  color: var(--ink);
+  font-size: .9em;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+.roadmap-doc pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.roadmap-doc blockquote {
+  padding-left: 1.4em;
+  border-left: 2px solid var(--red);
+  color: var(--muted);
+}
+
+.roadmap-doc hr {
+  height: 1px;
+  margin: 2.4em 0;
+  border: 0;
+  background: #1b1b1e;
+}
+
+.roadmap-doc .table-wrap {
+  overflow-x: auto;
+  margin-top: 1.4em;
+}
+
+.roadmap-doc table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: .84em;
+  line-height: 1.6;
+}
+
+.roadmap-doc th {
+  padding: 0 14px 10px 0;
+  color: var(--dim);
+  font-weight: 500;
+  letter-spacing: .05em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+
+.roadmap-doc td {
+  padding: 11px 14px 11px 0;
+  border-top: 1px solid #1c1c1f;
+  vertical-align: top;
+}
+
+.roadmap-doc th:last-child,
+.roadmap-doc td:last-child {
+  padding-right: 0;
+}
+
+.roadmap-doc td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.roadmap-doc a {
+  color: var(--red-hi);
+  background-image: var(--rough-link);
+  background-repeat: repeat-x;
+  background-position: 0 100%;
+  background-size: 110px 5px;
+  padding-bottom: 3px;
+  text-decoration: none !important;
+}
+
+.roadmap-doc a:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 1024px) {
+  .kanban {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kanban-card h4 {
+    font-size: 1em;
+  }
+}

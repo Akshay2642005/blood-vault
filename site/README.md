@@ -33,7 +33,7 @@ deployed without rebuilding them, while `public/install.sh` is ignored.
 
 ## Layout
 
-- `src/pages/` — landing page, install guide, artifacts, changelog and `llms.txt`.
+- `src/pages/` — landing page, install guide, artifacts, changelog, roadmap and `llms.txt`.
 - `src/content/docs/docs/` — Starlight documentation pages. The manual sidebar
   lives in `astro.config.mjs`; add a page there when adding docs.
 - `src/layouts/SiteLayout.astro` — shared marketing layout, fonts, metadata and
