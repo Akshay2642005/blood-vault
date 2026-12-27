@@ -126,7 +126,7 @@ Failed decrypts, invalid base64, short ciphertexts, wrong key sizes, and checksu
 
 `vault.ui` has no service dependencies. It owns:
 
-- A RepoLint-style truecolor palette for error, warning, note, ok, bold, dim, rail, and label
+- A truecolor palette for error, warning, note, ok, bold, dim, rail, and label
 - `paint` wrapping text in SGR codes with `\x1b[0m` reset, or returning plain text when color is off
 - `clean_inline` sanitizing every user-controlled field
 - Renderers for help, secret detail, secret lists, project and environment lists, version history, search, dashboard, diff, import summary, export note, backup, restore, and run dry run
