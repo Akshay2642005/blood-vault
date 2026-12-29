@@ -2,8 +2,6 @@
 
 All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.
 
-## [Unreleased]
-
 ### Added
 
 - **Stage 0 probe workspace.** A standalone `spikes/` Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The `g0-probes` CI job runs the probe harness on Ubuntu and macOS.

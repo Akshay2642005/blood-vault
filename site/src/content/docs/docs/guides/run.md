@@ -111,7 +111,7 @@ Check one secret without printing all of them:
 vault run myapp/development -- printenv API_KEY
 ```
 
-If the environment is locked and no terminal is available to prompt for the master password, unlock first (for example with `vault unlock`) or keep a Keychain session active. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain).
+If no terminal is available to prompt for the master password, run the command in a terminal. Vault does not keep a Keychain session. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain).
 
 ## Security checklist
 
