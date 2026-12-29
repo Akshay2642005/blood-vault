@@ -183,7 +183,7 @@ safety_tests() {
 
     # Refuse path outside temporary directory.
     if VAULT_PROBE_SECURITY_BIN="$fake" FAKE_SECURITY_LOG="$log" HOME="$base/home" \
-        TMPDIR="$base/tmp" sh "$0" validate-only "/tmp" "$outside" >/dev/null 2>&1; then
+        TMPDIR="$base/tmp" sh "$0" validate-only "$base/other-root" "$outside" >/dev/null 2>&1; then
         fail "outside path was accepted"
     fi
     [ "$(cat "$outside")" = "canary-outside" ] || fail "outside canary changed"
