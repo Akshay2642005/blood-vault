@@ -2,6 +2,12 @@
 
 All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.
 
+## [Unreleased]
+
+### Security
+
+- Disabled macOS Keychain session caching and the Touch ID helper under ADR-0004. Vault no longer reads or writes `vault.master` or `vault.session`, passes keys in argv, uses `-A`, or compiles and runs Swift helpers from `~/.cache/vault`. `vault lock --forget` removes legacy Keychain items without reading them.
+
 ### Added
 
 - **Stage 0 probe workspace.** A standalone `spikes/` Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The `g0-probes` CI job runs the probe harness on Ubuntu and macOS.
