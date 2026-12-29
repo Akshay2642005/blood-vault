@@ -1,0 +1,23 @@
+namespace probes;
+
+@derive(std.Json)
+pub struct JsonProbeRecord {
+    pub name: str,
+    pub count: i64,
+}
+
+pub fn run_u06(check: str) -> u8 needs { std.sys.Stdio } {
+    let record = JsonProbeRecord { name: "vault".clone(), count: 7i64 }
+    let encoded = std.json.encode(record)
+    if !encoded.contains("vault") || !encoded.contains("7") {
+        return emit_result(check, "unsupported".clone(), "std.json.encode produced unexpected output")
+    }
+    let decoded = std.json.decode<JsonProbeRecord>(encoded.clone()) catch {
+        _ => return emit_result(check, "unsupported".clone(), "std.json.decode refused encoded record"),
+    }
+    if decoded.name == "vault" && decoded.count == 7i64 {
+        emit_result(check, "supported".clone(), "std.json encode and decode round tripped record")
+    } else {
+        emit_result(check, "unsupported".clone(), "std.json decode returned different fields")
+    }
+}

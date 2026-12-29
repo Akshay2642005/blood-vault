@@ -1,0 +1,145 @@
+namespace probes;
+
+priv fn octal(mode: u64) -> str {
+    let rest = mode % 512u64
+    let out = ""
+    let digits = ["0", "1", "2", "3", "4", "5", "6", "7"]
+    let d2 = rest / 64u64
+    let d1 = (rest % 64u64) / 8u64
+    let d0 = rest % 8u64
+    if d2 > 0u64 {
+        out = "${out}${digits[d2]}"
+    }
+    out = "${out}${digits[d1]}"
+    out = "${out}${digits[d0]}"
+    out
+}
+
+priv fn mode_of(path: str) -> str needs { std.sys.Fs } {
+    let st = std.sys.Fs.stat(path.clone()) catch {
+        _ => return "missing".clone(),
+    }
+    octal(st.mode.to_u64())
+}
+
+pub fn is_u03_inner(check: str) -> bool {
+    check == "u03.inner.write_atomic.022" || check == "u03.inner.write_atomic.077"
+}
+
+pub fn is_u11_inner(check: str) -> bool {
+    check == "u11.inner.sqlite_modes.022" || check == "u11.inner.sqlite_modes.077"
+}
+
+priv fn umask_of(check: str) -> str {
+    if std.text.ends_with(check.clone(), ".022") {
+        "022".clone()
+    } else {
+        "077".clone()
+    }
+}
+
+pub fn run_u03_inner(check: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    let mask = umask_of(check.clone())
+    let tmp = std.test.TempDir.with_prefix("vault-g0-u03i-") catch {
+        _ => return emit_result("u03.inner", "unverified".clone(), "temp dir failed")
+    }
+    let file = "${tmp.path().clone()}/atomic.txt"
+    let ok = true
+    std.sys.Fs.write_atomic(file.clone(), std.bytes.of_str("probe")) catch {
+        _ => { ok = false },
+    }
+    if !ok {
+        tmp.close_quiet()
+        return emit_result("u03.inner", "unsupported".clone(), "write_atomic failed under umask ${mask}")
+    }
+    let mode = mode_of(file.clone())
+    tmp.close_quiet()
+    emit_result("u03.inner", "supported".clone(), "umask=${mask} write_atomic_mode=${mode}")
+}
+
+pub fn run_u11_inner(check: str, dbpath: str, atomic_path: str) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Stdio } {
+    let mask = umask_of(check.clone())
+    let setup = sql.exec_script("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL)") catch {
+        _ => return emit_result("u11.inner", "unverified".clone(), "setup failed")
+    }
+    sql.tx_write(|mut t: sql.Tx| -> () {
+        let _ = t.exec(sql.frag("INSERT INTO items (name) VALUES ('one')"))?
+        let _ = t.exec(sql.frag("INSERT INTO items (name) VALUES ('two')"))?
+    }) catch {
+        _ => return emit_result("u11.inner", "unverified".clone(), "seed transaction failed")
+    }
+    let primary = mode_of(dbpath.clone())
+    let wal = mode_of("${dbpath}-wal")
+    let shm = mode_of("${dbpath}-shm")
+    let journal = mode_of("${dbpath}-journal")
+    let ok = true
+    std.sys.Fs.write_atomic(atomic_path.clone(), std.bytes.of_str("probe")) catch {
+        _ => { ok = false },
+    }
+    let atomic = if ok { mode_of(atomic_path.clone()) } else { "failed".clone() }
+    emit_result("u11.inner", "supported".clone(), "umask=${mask} primary=${primary} wal=${wal} shm=${shm} journal=${journal} write_atomic=${atomic} backup_route=unavailable")
+}
+
+priv fn strip_line(line: str) -> str {
+    let parts = std.text.splitn(line.clone(), "detail=", 2)
+    if parts.len() == 2u64 {
+        parts[1u64].clone()
+    } else {
+        "unparsed inner result".clone()
+    }
+}
+
+priv fn child_probe(check: str, mask: str) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let blood = match std.sys.Env.var("G0_BLOOD_BIN") {
+        Option.Some(v) => v,
+        Option.None => "blood".clone(),
+    }
+    let cmd = std.sys.command("sh")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, "umask ${mask}; exec \"${blood}\" run probes/portable.blood -- --probe ${check}")
+    let output = std.sys.Process.run_status(cmd) catch {
+        _ => return Option.None,
+    }
+    match output.status {
+        .Code { code } => {
+            if code != 0u8 {
+                return Option.None
+            }
+        },
+        _ => return Option.None,
+    }
+    let lines = std.text.lines(output.stdout.clone())
+    if lines.len() == 0u64 {
+        return Option.None
+    }
+    Option.Some(strip_line(lines[0u64].clone()))
+}
+
+pub fn run_u03_outer(check: str) -> u8 needs { std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let first = child_probe("u03.inner.write_atomic.022".clone(), "022".clone())
+    let second = child_probe("u03.inner.write_atomic.077".clone(), "077".clone())
+    let one = match first {
+        Option.Some(s) => s,
+        Option.None => return emit_result(check, "unverified".clone(), "inner write_atomic probe failed under umask 022"),
+    }
+    let two = match second {
+        Option.Some(s) => s,
+        Option.None => return emit_result(check, "unverified".clone(), "inner write_atomic probe failed under umask 077"),
+    }
+    emit_result(check, "supported".clone(), "${one}; ${two}")
+}
+
+pub fn run_u11_outer(check: str) -> u8 needs { std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    // Each inner probe opens its own database and measures modes while it is live.
+    let first = child_probe("u11.inner.sqlite_modes.022".clone(), "022".clone())
+    let second = child_probe("u11.inner.sqlite_modes.077".clone(), "077".clone())
+    let one = match first {
+        Option.Some(s) => s,
+        Option.None => return emit_result(check, "unverified".clone(), "inner sqlite mode probe failed under umask 022"),
+    }
+    let two = match second {
+        Option.Some(s) => s,
+        Option.None => return emit_result(check, "unverified".clone(), "inner sqlite mode probe failed under umask 077"),
+    }
+    emit_result(check, "supported".clone(), "${one}; ${two}")
+}

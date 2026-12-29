@@ -1,0 +1,260 @@
+namespace probes;
+
+pub struct CheckSpec {
+    pub check: str,
+    pub target: str,
+    pub probe: str,
+    pub unknown: str,
+}
+
+pub struct ResultLine {
+    pub check: str,
+    pub target: str,
+    pub outcome: str,
+    pub detail: str,
+}
+
+pub const TARGET_LINUX: str = "linux-x86_64";
+pub const TARGET_MACOS: str = "macos-arm64";
+
+pub fn host_target() -> str {
+    let os = std.os.target();
+    let arch = std.os.host_cpu();
+    match os {
+        .Linux => {
+            match arch {
+                .X86_64 => TARGET_LINUX.clone(),
+                _ => "unsupported-linux-arch".clone(),
+            }
+        },
+        .MacOs => {
+            match arch {
+                .Aarch64 => TARGET_MACOS.clone(),
+                _ => "unsupported-macos-arch".clone(),
+            }
+        },
+        _ => "unsupported-os".clone(),
+    }
+}
+
+pub fn is_valid_name(s: str) -> bool {
+    if s.len() == 0u64 { return false }
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = std.text.byte(s, i)
+        let allowed = (b >= 97u8 && b <= 122u8) || (b >= 65u8 && b <= 90u8) ||
+            (b >= 48u8 && b <= 57u8) || b == 46u8 || b == 95u8 || b == 45u8
+        if !allowed { return false }
+        i += 1u64
+    }
+    true
+}
+
+pub fn is_valid_target(t: str) -> bool {
+    t == TARGET_LINUX || t == TARGET_MACOS
+}
+
+pub fn is_valid_outcome(o: str) -> bool {
+    o == "supported" || o == "unsupported" || o == "unverified"
+}
+
+pub fn escape_detail(detail: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 0u64
+    while i < detail.len() {
+        let b = std.text.byte(detail, i)
+        if b == 92u8 {
+            out.push_byte(92u8)
+            out.push_byte(92u8)
+        } else if b == 10u8 {
+            out.push_byte(92u8)
+            out.push_byte(110u8)
+        } else if b == 13u8 {
+            out.push_byte(92u8)
+            out.push_byte(114u8)
+        } else if b == 9u8 {
+            out.push_byte(92u8)
+            out.push_byte(116u8)
+        } else {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+pub fn valid_escaped_detail(detail: str) -> bool {
+    let i: u64 = 0u64
+    while i < detail.len() {
+        let b = std.text.byte(detail, i)
+        if b == 92u8 {
+            if i + 1u64 >= detail.len() { return false }
+            let next = std.text.byte(detail, i + 1u64)
+            if next != 92u8 && next != 110u8 && next != 114u8 && next != 116u8 { return false }
+            i += 2u64
+        } else {
+            if b < 32u8 || b == 127u8 { return false }
+            i += 1u64
+        }
+    }
+    true
+}
+
+pub fn format_result(check: str, target: str, outcome: str, detail: str) -> str {
+    "check=${check} target=${target} outcome=${outcome} detail=${escape_detail(detail)}"
+}
+
+pub fn emit_result(check: str, outcome: str, detail: str) -> u8 needs { std.sys.Stdio } {
+    if !is_valid_name(check) || !is_valid_outcome(outcome) {
+        std.sys.Stdio.eprintln("g0: invalid probe result request")
+        return 2u8
+    }
+    let target = host_target()
+    if !is_valid_target(target) {
+        std.sys.Stdio.eprintln("g0: host target is not supported by the check registry")
+        return 2u8
+    }
+    let line = format_result(check, target, outcome, detail)
+    std.sys.Stdio.write_out(std.bytes.of_str("${line}\n")) catch {
+        _ => return 2u8,
+    }
+    0u8
+}
+
+pub fn parse_field(field: str, name: str) -> Option<str> {
+    if !std.text.starts_with(field, "${name}=") { return Option.None }
+    let parts = std.text.splitn(field, "=", 2u64)
+    if parts.len() != 2u64 { return Option.None }
+    Option.Some(parts[1u64].clone())
+}
+
+pub fn parse_result(line: str) -> Option<ResultLine> {
+    if line.len() == 0u64 { return Option.None }
+    let parts = std.text.splitn(line, " ", 4u64)
+    if parts.len() != 4u64 { return Option.None }
+    let check = parse_field(parts[0u64].clone(), "check")?
+    let target = parse_field(parts[1u64].clone(), "target")?
+    let outcome = parse_field(parts[2u64].clone(), "outcome")?
+    let detail = parse_field(parts[3u64].clone(), "detail")?
+    if !is_valid_name(check.clone()) || !is_valid_target(target.clone()) ||
+        !is_valid_outcome(outcome.clone()) || !valid_escaped_detail(detail.clone()) {
+        return Option.None
+    }
+    Option.Some(ResultLine { check, target, outcome, detail })
+}
+
+pub fn parse_registry(text: str) -> Option<Vec<CheckSpec>> {
+    let lines = std.text.lines(text)
+    if lines.len() == 0u64 { return Option.None }
+    if lines[0u64] != "registry-version=1" { return Option.None }
+    let out = Vec.new<CheckSpec>()
+    let i: u64 = 1u64
+    while i < lines.len() {
+        let line = lines[i].clone()
+        if line.len() == 0u64 { return Option.None }
+        let cols = std.text.splitn(line, "|", 5u64)
+        if cols.len() != 4u64 { return Option.None }
+        let check = cols[0u64].clone()
+        let target = cols[1u64].clone()
+        let probe = cols[2u64].clone()
+        let unknown = cols[3u64].clone()
+        if !is_valid_name(check.clone()) || !is_valid_target(target.clone()) ||
+            !is_valid_name(unknown.clone()) || probe.len() == 0u64 ||
+            std.text.starts_with(probe, "/") || std.text.contains(probe, "..") {
+            return Option.None
+        }
+        out.push(CheckSpec { check, target, probe, unknown })
+        i += 1u64
+    }
+    Option.Some(out)
+}
+
+pub fn checks_for_target(specs: Vec<CheckSpec>, target: str) -> Vec<CheckSpec> {
+    let out = Vec.new<CheckSpec>()
+    for spec in specs {
+        if spec.target == target {
+            out.push(CheckSpec {
+                check: spec.check.clone(),
+                target: spec.target.clone(),
+                probe: spec.probe.clone(),
+                unknown: spec.unknown.clone(),
+            })
+        }
+    }
+    out
+}
+
+pub fn validate_results(specs: Vec<CheckSpec>, target: str, lines: Vec<str>) -> Vec<str> {
+    let errors = Vec.new<str>()
+    let seen = Vec.new<str>()
+    for line in lines {
+        if line.len() == 0u64 { continue }
+        match parse_result(line.clone()) {
+            Option.Some(result) => {
+                let known = false
+                for spec in specs {
+                    if spec.check == result.check && spec.target == target { known = true }
+                }
+                if !known {
+                    errors.push("unknown check result: ${result.check}")
+                    continue
+                }
+                if result.target != target {
+                    errors.push("target mismatch for ${result.check}: got ${result.target}, want ${target}")
+                    continue
+                }
+                let duplicate = false
+                for prior in seen {
+                    if prior == result.check { duplicate = true }
+                }
+                if duplicate {
+                    errors.push("duplicate result for ${result.check}")
+                    continue
+                }
+                seen.push(result.check.clone())
+            },
+            Option.None => {
+                errors.push("malformed result line")
+            },
+        }
+    }
+    for spec in specs {
+        let found = false
+        for prior in seen {
+            if prior == spec.check { found = true }
+        }
+        if !found { errors.push("missing result for ${spec.check}") }
+    }
+    errors
+}
+
+pub fn result_lines(output_stdout: str) -> Vec<str> {
+    let lines = Vec.new<str>()
+    for line in std.text.lines(output_stdout) {
+        if line.len() != 0u64 { lines.push(line.clone()) }
+    }
+    lines
+}
+
+pub fn run_blood_probe(probe: str, check: str) -> Option<Vec<str>> needs { std.sys.Process, std.sys.Env } {
+    let blood = match std.sys.Env.var("G0_BLOOD_BIN") {
+        Option.Some(v) => v,
+        Option.None => "blood".clone(),
+    }
+    let cmd = std.sys.command(blood)
+    std.sys.arg(mut cmd, "run")
+    std.sys.arg(mut cmd, probe)
+    std.sys.arg(mut cmd, "--")
+    std.sys.arg(mut cmd, "--probe")
+    std.sys.arg(mut cmd, check)
+    let output = std.sys.Process.run_status(cmd) catch {
+        _ => return Option.None,
+    }
+    match output.status {
+        .Code { code } => {
+            if code != 0u8 { return Option.None }
+        },
+        _ => return Option.None,
+    }
+    Option.Some(result_lines(output.stdout))
+}

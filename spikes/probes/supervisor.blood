@@ -1,0 +1,340 @@
+namespace probes;
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env } {
+    let args = std.os.args()
+    let i: u64 = 0u64
+    while i < args.len() {
+        if args[i] == "--probe" {
+            if i + 1u64 >= args.len() {
+                std.sys.Stdio.eprintln("g0: --probe needs a check name")
+                return 2u8
+            }
+            let check = args[i + 1u64].clone()
+            if is_u01_check(check.clone()) {
+                if std.text.starts_with(check.clone(), "u01.memory.") {
+                    let code = provide { std.sys.Clock.Fixed, sql.sqlite.Memory } {
+                        run_u01(check)
+                    } catch {
+                        e => {
+                            std.sys.Stdio.eprintln("g0 u01: memory layer failed: ${std.text.show(e)}")
+                            2u8
+                        },
+                    }
+                    return code
+                }
+                let tmp = std.test.TempDir.with_prefix("vault-g0-u01-") catch {
+                    e => {
+                        std.sys.Stdio.eprintln("g0 u01: temp dir failed: ${std.text.show(e)}")
+                        return 2u8
+                    },
+                }
+                let path = tmp.join("vault.db") catch {
+                    e => {
+                        tmp.close_quiet()
+                        std.sys.Stdio.eprintln("g0 u01: temp path failed: ${std.text.show(e)}")
+                        return 2u8
+                    },
+                }
+                let code = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(path, .{}) } {
+                    run_u01(check)
+                } catch {
+                    e => {
+                        std.sys.Stdio.eprintln("g0 u01: file layer failed: ${std.text.show(e)}")
+                        2u8
+                    },
+                }
+                tmp.close_quiet()
+                return code
+            }
+            if is_u02_check(check.clone()) {
+                let tmp = std.test.TempDir.with_prefix("vault-g0-u02-") catch {
+                    _ => {
+                        std.sys.Stdio.eprintln("g0 u02: temp dir failed")
+                        return 2u8
+                    },
+                }
+                let dir = tmp.path().clone()
+                let source = "${dir}/source.db"
+                let backup = "${dir}/backup.db"
+                let restore = "${dir}/restore.db"
+                if check == "u02.online_backup" {
+                    let pair = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(source.clone(), .{}) } {
+                        run_u02_backup(check, backup)
+                    } catch {
+                        _ => ("unverified".clone(), "source database failed to open".clone()),
+                    }
+                    tmp.close_quiet()
+                    return emit_result(check, pair.0, pair.1)
+                }
+                let first = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(source.clone(), .{}) } {
+                    run_u02_backup(check.clone(), backup.clone())
+                } catch {
+                    _ => ("unverified".clone(), "source database failed to open".clone()),
+                }
+                if first.0 != "backup_ok" {
+                    tmp.close_quiet()
+                    return emit_result(check, first.0, first.1)
+                }
+                std.sys.Fs.copy_file(backup.clone(), restore.clone()) catch {
+                    _ => {
+                        tmp.close_quiet()
+                        return emit_result(check, "unverified".clone(), "backup copy to restore path failed")
+                    },
+                }
+                let second = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(restore.clone(), .{}) } {
+                    run_u02_restore()
+                } catch {
+                    _ => ("unverified".clone(), "restore database failed to open".clone()),
+                }
+                tmp.close_quiet()
+                return emit_result(check, second.0, second.1)
+            }
+            if is_u04_check(check.clone()) {
+                let tmp = std.test.TempDir.with_prefix("vault-g0-u04-") catch {
+                    _ => {
+                        std.sys.Stdio.eprintln("g0 u04: temp dir failed")
+                        return 2u8
+                    },
+                }
+                let dbpath = "${tmp.path().clone()}/u04.db"
+                let code = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(dbpath.clone(), .{}) } {
+                    run_u04(check.clone(), dbpath)
+                } catch {
+                    _ => emit_result(check.clone(), "unverified".clone(), "database layer failed to open"),
+                }
+                tmp.close_quiet()
+                return code
+            }
+            if is_u03_inner(check.clone()) {
+                return run_u03_inner(check)
+            }
+            if is_u11_inner(check.clone()) {
+                let tmp = std.test.TempDir.with_prefix("vault-g0-u11i-") catch {
+                    _ => {
+                        std.sys.Stdio.eprintln("g0 u11: temp dir failed")
+                        return 2u8
+                    },
+                }
+                let dbpath = "${tmp.path().clone()}/vault.db"
+                let atomic_path = "${tmp.path().clone()}/atomic.txt"
+                let code = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(dbpath.clone(), .{}) } {
+                    run_u11_inner(check.clone(), dbpath, atomic_path)
+                } catch {
+                    _ => emit_result("u11.inner".clone(), "unverified".clone(), "database open failed for mode probe"),
+                }
+                tmp.close_quiet()
+                return code
+            }
+            if check == "u03.write_atomic_mode" || check == "u11.sqlite_modes" {
+                if check == "u03.write_atomic_mode" {
+                    return run_u03_outer(check)
+                }
+                return run_u11_outer(check)
+            }
+            if check == "q17.fixture_utf8" {
+                let tmp = std.test.TempDir.with_prefix("vault-g0-q17-") catch {
+                    _ => {
+                        std.sys.Stdio.eprintln("g0 q17: temp dir failed")
+                        return 2u8
+                    },
+                }
+                let copy_root = tmp.path().clone()
+                let manifest_text = std.sys.Fs.read_text("probes/fixtures/manifest.txt") catch {
+                    _ => {
+                        tmp.close_quiet()
+                        return emit_result(check, "unverified".clone(), "fixture manifest missing")
+                    },
+                }
+                let scope_text = std.sys.Fs.read_text("probes/fixtures/text-scope.txt") catch {
+                    _ => {
+                        tmp.close_quiet()
+                        return emit_result(check, "unverified".clone(), "fixture text scope missing")
+                    },
+                }
+                let before = verify_manifest("../testdata/vault-v1".clone(), "source".clone(), manifest_text.clone())
+                let files = collect_files("../testdata/vault-v1".clone())
+                let extra = ""
+                let paths = Vec.new<str>()
+                for line in std.text.lines(manifest_text.clone()) {
+                    let parts = std.text.split(line.clone(), "|")
+                    if parts.len() == 2u64 {
+                        let rel = parts[0u64].clone()
+                        paths.push(rel.clone())
+                        if !manifest_has(manifest_text.clone(), rel.clone()) {
+                            extra = "missing from manifest".clone()
+                        }
+                    }
+                }
+                for rel in files {
+                    if !manifest_has(manifest_text.clone(), rel.clone()) {
+                        extra = "extra fixture file ${rel}".clone()
+                    }
+                }
+                if !before.0 || extra.len() > 0u64 {
+                    tmp.close_quiet()
+                    let why = if !before.0 { before.1 } else { extra }
+                    return emit_result(check, "unsupported".clone(), "fixture manifest verification failed: ${why}")
+                }
+                // Copy every manifest file into the temporary directory.
+                let copy_failed = ""
+                for rel in paths.clone() {
+                    let source = "../testdata/vault-v1/${rel}"
+                    let target = "${copy_root}/${rel}"
+                    let slash_parts = std.text.split(rel.clone(), "/")
+                    if slash_parts.len() > 1u64 {
+                        let parent_rel = std.text.replace(rel.clone(), "/${slash_parts[slash_parts.len() - 1u64]}", "")
+                        let parent_dir = "${copy_root}/${parent_rel}"
+                        let _ = std.sys.Fs.make_dir_all(parent_dir) catch { _ => {} }
+                    }
+                    std.sys.Fs.copy_file(source, target) catch {
+                        _ => { copy_failed = "copy failed for ${rel}".clone()
+0u64 } ,
+                    }
+                }
+                if copy_failed.len() > 0u64 {
+                    tmp.close_quiet()
+                    return emit_result(check, "unverified".clone(), copy_failed)
+                }
+                let scope = parse_scope(scope_text.clone())
+                let text_fields: i64 = 0i64
+                let invalid: i64 = 0i64
+                let invalid_fields = ""
+                let excluded_blobs: i64 = 0i64
+                let skipped: i64 = 0i64
+                // Export files are scanned as text content fields.
+                for row in scope.clone() {
+                    if row.kind == "export" {
+                        let bytes = std.sys.Fs.read("${copy_root}/${row.path}") catch {
+                            _ => {
+                                tmp.close_quiet()
+                                return emit_result(check, "unverified".clone(), "copy read failed for ${row.path}")
+                            },
+                        }
+                        let counts = scan_export_bytes(bytes)
+                        text_fields += counts.0
+                        if counts.1 > 0i64 {
+                            invalid += counts.1
+                            invalid_fields = "${invalid_fields}${row.path}:${row.field},".clone()
+                        }
+                    }
+                }
+                // Database text columns and declared blob columns.
+                for rel in paths.clone() {
+                    if !std.text.ends_with(rel.clone(), ".db") {
+                        continue
+                    }
+                    let db_copy = "${copy_root}/${rel}"
+                    let result: (i64, i64, i64, i64) = provide { std.sys.Clock.Fixed, std.sys.SystemFs, sql.sqlite.Open(db_copy.clone(), .{}) } {
+                        let t_total: i64 = 0i64
+                        let t_bad: i64 = 0i64
+                        let b_total: i64 = 0i64
+                        let skipped_count: i64 = 0i64
+                        for row in scope.clone() {
+                            if row.kind == "db" && (row.db == "*" || row.db == rel) {
+                                let scanned = scan_db_column(row.table.clone(), row.column.clone())
+                                if scanned.0 {
+                                    t_total += scanned.1
+                                    t_bad += scanned.2
+                                } else {
+                                    skipped_count += 1i64
+                                }
+                            }
+                            if row.kind == "blob" && (row.db == "*" || row.db == rel) {
+                                let counted = count_db_column(row.table.clone(), row.column.clone())
+                                if counted.0 {
+                                    b_total += counted.1
+                                } else {
+                                    skipped_count += 1i64
+                                }
+                            }
+                        }
+                        (t_total, t_bad, b_total, skipped_count)
+                    } catch {
+                        _ => (-1i64, -1i64, -1i64, -1i64),
+                    }
+                    if result.0 < 0i64 {
+                        tmp.close_quiet()
+                        return emit_result(check, "unverified".clone(), "database copy open failed for ${rel}")
+                    }
+                    text_fields += result.0
+                    invalid += result.1
+                    excluded_blobs += result.2
+                    skipped += result.3
+                    if result.1 > 0i64 {
+                        invalid_fields = "${invalid_fields}${rel}:text_values,".clone()
+                    }
+                }
+                let after = verify_manifest("../testdata/vault-v1".clone(), "source".clone(), manifest_text.clone())
+                tmp.close_quiet()
+                if !after.0 {
+                    return emit_result(check, "unsupported".clone(), "source fixture hashes changed during scan")
+                }
+                if invalid > 0i64 {
+                    return emit_result(check, "unsupported".clone(), "manifest_files=${paths.len()} invalid_utf8=${invalid} fields=${invalid_fields} blob_cells_excluded=${excluded_blobs} skipped=${skipped}")
+                }
+                return emit_result(check, "supported".clone(), "manifest_files=${paths.len()} hashes_ok_before_after=true text_fields_scanned=${text_fields} invalid_utf8=0 blob_cells_excluded=${excluded_blobs} skipped_missing=${skipped}")
+            }
+
+            if check == "u06.json" {
+                return run_u06(check)
+            }
+            if std.text.starts_with(check.clone(), "u05.") || check == "u08.layers" {
+                return run_u05(check)
+            }
+            std.sys.Stdio.eprintln("g0: unknown check ${check}")
+            return 2u8
+        }
+        i += 1u64
+    }
+    let target = host_target()
+    if !is_valid_target(target.clone()) {
+        std.sys.Stdio.eprintln("g0: unsupported host target")
+        return 2u8
+    }
+    let text = std.sys.Fs.read_text("probes/checks.txt") catch {
+        _ => {
+            std.sys.Stdio.eprintln("g0: cannot read probes/checks.txt from the spikes workspace root")
+            return 2u8
+        },
+    }
+    let registry = match parse_registry(text) {
+        Option.Some(r) => r,
+        Option.None => {
+            std.sys.Stdio.eprintln("g0: invalid check registry")
+            return 2u8
+        },
+    }
+    let specs = checks_for_target(registry, target.clone())
+    if specs.len() == 0u64 {
+        std.sys.Stdio.eprintln("g0: no checks registered for ${target}")
+        return 2u8
+    }
+    let errors = Vec.new<str>()
+    let observed = Vec.new<str>()
+    for spec in specs {
+        match run_blood_probe(spec.probe.clone(), spec.check.clone()) {
+            Option.Some(lines) => {
+                if lines.len() != 1u64 {
+                    errors.push("probe for ${spec.check} emitted ${lines.len()} lines, want 1")
+                } else {
+                    observed.push(lines[0u64].clone())
+                }
+            },
+            Option.None => {
+                errors.push("probe for ${spec.check} crashed or exited nonzero")
+            },
+        }
+    }
+    let check_errors = validate_results(specs.clone(), target.clone(), observed.clone())
+    for e in check_errors { errors.push(e.clone()) }
+    if errors.len() > 0u64 {
+        for e in errors { std.sys.Stdio.eprintln("g0: ${e}") }
+        return 1u8
+    }
+    for line in observed {
+        std.sys.Stdio.write_out(std.bytes.of_str("${line}\n")) catch {
+            _ => return 2u8,
+        }
+    }
+    0u8
+}

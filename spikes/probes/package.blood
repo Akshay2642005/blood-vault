@@ -1,0 +1,12 @@
+Package {
+    name: "g0.probes"
+    version: "0.1.0"
+    entry: "probes.main"
+    src: "."
+    deps: [
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+    ]
+    caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Process]
+    test_caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Process, .Scheduler]
+}

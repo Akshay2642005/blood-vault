@@ -1,0 +1,92 @@
+namespace probes;
+
+priv enum ForcedFailure { RollbackAfterTwoInserts }
+
+pub struct ScenarioResult {
+    pub ok: bool,
+    pub detail: str,
+}
+
+priv fn count_rows() -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.scalar<i64>("SELECT COUNT(*) FROM tx_probe", [])?
+}
+
+pub fn run_scenario(scenario: str) -> ScenarioResult needs { sql.Db } {
+    sql.exec_script("CREATE TABLE tx_probe(id INTEGER PRIMARY KEY, note TEXT NOT NULL)") catch {
+        e => {
+            let detail = "setup failed: ${std.text.show(e)}"
+            return ScenarioResult { ok: false, detail }
+        },
+    }
+    if scenario == "u01.memory.commit" || scenario == "u01.file.commit" {
+        let count = sql.tx_write(|mut t: sql.Tx| -> i64 {
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (1, 'one')"))?
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (2, 'two')"))?
+            t.scalar<i64>(sql.frag("SELECT COUNT(*) FROM tx_probe"))?
+        }) catch {
+            _ => return ScenarioResult { ok: false, detail: "commit transaction failed".clone() },
+        }
+        let after = count_rows() catch {
+            _ => return ScenarioResult { ok: false, detail: "count after commit failed".clone() },
+        }
+        if count == 2i64 && after == 2i64 {
+            return ScenarioResult { ok: true, detail: "committed two inserts; count=2 after commit".clone() }
+        }
+        return ScenarioResult { ok: false, detail: "commit persisted unexpected count ${after}" }
+    }
+    if scenario == "u01.memory.rollback" || scenario == "u01.file.rollback" {
+        let failed = false
+        sql.tx_write(|mut t: sql.Tx| -> () {
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (1, 'one')"))?
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (2, 'two')"))?
+            fail ForcedFailure.RollbackAfterTwoInserts
+        }) catch { _ => { failed = true } }
+        if !failed {
+            return ScenarioResult { ok: false, detail: "forced rollback transaction unexpectedly succeeded".clone() }
+        }
+        let after = count_rows() catch {
+            _ => return ScenarioResult { ok: false, detail: "count after rollback failed".clone() },
+        }
+        if after == 0i64 {
+            return ScenarioResult { ok: true, detail: "two inserts rolled back; count=0".clone() }
+        }
+        return ScenarioResult { ok: false, detail: "rollback left rows; count=${after}" }
+    }
+    if scenario == "u01.memory.forced_error" || scenario == "u01.file.forced_error" {
+        let failed = false
+        sql.tx_write(|mut t: sql.Tx| -> () {
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (1, 'one')"))?
+            let _ = t.exec(sql.frag("INSERT INTO tx_probe(id, note) VALUES (2, 'two')"))?
+            let _ = t.exec(sql.frag("INSERT INTO missing_table(id) VALUES (3)"))?
+        }) catch { _ => { failed = true } }
+        if !failed {
+            return ScenarioResult { ok: false, detail: "forced SQL error transaction unexpectedly succeeded".clone() }
+        }
+        let after = count_rows() catch {
+            _ => return ScenarioResult { ok: false, detail: "count after forced error failed".clone() },
+        }
+        if after == 0i64 {
+            return ScenarioResult { ok: true, detail: "two inserts plus forced SQL error rolled back; count=0".clone() }
+        }
+        return ScenarioResult { ok: false, detail: "forced error left rows; count=${after}" }
+    }
+    ScenarioResult { ok: false, detail: "unknown U-01 scenario" }
+}
+
+pub fn is_u01_check(s: str) -> bool {
+    s == "u01.memory.commit" || s == "u01.memory.rollback" || s == "u01.memory.forced_error" ||
+        s == "u01.file.commit" || s == "u01.file.rollback" || s == "u01.file.forced_error"
+}
+
+pub fn run_u01(check: str) -> u8 needs { sql.Db, std.sys.Stdio } {
+    if !is_u01_check(check.clone()) {
+        std.sys.Stdio.eprintln("g0 u01: unknown check ${check}")
+        return 2u8
+    }
+    let result = run_scenario(check.clone())
+    if result.ok {
+        emit_result(check, "supported", result.detail)
+    } else {
+        emit_result(check, "unsupported", result.detail)
+    }
+}

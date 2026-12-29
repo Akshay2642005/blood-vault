@@ -1,0 +1,161 @@
+namespace probes;
+
+pub struct ScopeRow {
+    pub kind: str,
+    pub db: str,
+    pub table: str,
+    pub column: str,
+    pub path: str,
+    pub field: str,
+}
+
+@derive(sql.Row)
+struct CellRow {
+    pub val: Option<str>,
+}
+
+priv fn q17_join(a: str, b: str) -> str {
+    if std.text.ends_with(a.clone(), "/") {
+        return "${a}${b}"
+    }
+    "${a}/${b}"
+}
+
+pub fn parse_scope(text: str) -> Vec<ScopeRow> {
+    let out = Vec.new<ScopeRow>()
+    for line in std.text.lines(text) {
+        let trimmed = std.text.trim(line.clone())
+        if trimmed.len() == 0u64 || std.text.starts_with(trimmed.clone(), "#") {
+            continue
+        }
+        let parts = std.text.split(trimmed.clone(), "|")
+        if parts.len() == 4u64 {
+            out.push(ScopeRow {
+                kind: parts[0u64].clone(),
+                db: parts[1u64].clone(),
+                table: parts[2u64].clone(),
+                column: parts[3u64].clone(),
+                path: "".clone(),
+                field: "".clone(),
+            })
+        } else if parts.len() == 3u64 {
+            out.push(ScopeRow {
+                kind: parts[0u64].clone(),
+                db: "".clone(),
+                table: "".clone(),
+                column: "".clone(),
+                path: parts[1u64].clone(),
+                field: parts[2u64].clone(),
+            })
+        }
+    }
+    out
+}
+
+pub fn sha256_file(path: str) -> (bool, str) needs { std.sys.Fs } {
+    let bytes = std.sys.Fs.read(path.clone()) catch {
+        _ => return (false, "".clone()),
+    }
+    let digest: [u8; 32] = std.crypto.sha256(bytes)
+    (true, std.enc.hex_32(digest))
+}
+
+pub fn verify_manifest(root: str, root_label: str, manifest_text: str) -> (bool, str, u64) needs { std.sys.Fs } {
+    let errors = Vec.new<str>()
+    let lines = std.text.lines(manifest_text)
+    let count: u64 = 0u64
+    for line in lines {
+        let trimmed = std.text.trim(line.clone())
+        if trimmed.len() == 0u64 || std.text.starts_with(trimmed.clone(), "#") {
+            continue
+        }
+        let parts = std.text.split(trimmed.clone(), "|")
+        if parts.len() != 2u64 {
+            errors.push("manifest line malformed".clone())
+            continue
+        }
+        let rel = parts[0u64].clone()
+        let want = parts[1u64].clone()
+        let full = q17_join(root.clone(), rel.clone())
+        let result = sha256_file(full)
+        if !result.0 {
+            errors.push("missing file ${rel}")
+        } else if result.1 != want {
+            errors.push("hash mismatch for ${rel}")
+        }
+    }
+    if errors.len() > 0u64 {
+        return (false, errors[0u64].clone(), count)
+    }
+    (true, "manifest checked".clone(), count)
+}
+
+pub fn collect_files(root: str) -> Vec<str> needs { std.sys.Fs } {
+    let out = Vec.new<str>()
+    walk_into(root.clone(), "".clone(), mut out)
+    out
+}
+
+priv fn walk_into(dir: str, prefix: str, mut out: Vec<str>) needs { std.sys.Fs } {
+    let entries = std.sys.Fs.list(dir.clone()) catch {
+        _ => return,
+    }
+    for e in entries {
+        let rel = if prefix.len() == 0u64 {
+            e.name.clone()
+        } else {
+            "${prefix}/${e.name}"
+        }
+        let full = q17_join(dir.clone(), e.name.clone())
+        match e.kind {
+            .Dir => walk_into(full, rel, mut out),
+            .File => out.push(rel.clone()),
+            _ => {},
+        }
+    }
+}
+
+pub fn manifest_has(manifest_text: str, rel: str) -> bool {
+    for line in std.text.lines(manifest_text) {
+        let parts = std.text.split(line.clone(), "|")
+        if parts.len() == 2u64 && parts[0u64] == rel {
+            return true
+        }
+    }
+    false
+}
+
+pub fn scan_db_column(table: str, column: str) -> (bool, i64, i64) needs { sql.Db } {
+    let rows = sql.query_as<CellRow>("SELECT CAST(`${column}` AS TEXT) AS val FROM `${table}`", []) catch {
+        _ => return (false, 0i64, 0i64),
+    }
+    let total: i64 = 0i64
+    let bad: i64 = 0i64
+    for row in rows {
+        total += 1i64
+        match row.val {
+            Option.Some(text) => {
+                if std.text.contains(text.clone(), "�") {
+                    bad += 1i64
+                }
+            },
+            Option.None => {},
+        }
+    }
+    (true, total, bad)
+}
+
+pub fn count_db_column(table: str, column: str) -> (bool, i64) needs { sql.Db } {
+    let count = sql.scalar<i64>("SELECT COUNT(`${column}`) FROM `${table}`", []) catch {
+        _ => return (false, 0i64),
+    }
+    (true, count)
+}
+
+pub fn scan_export_bytes(bytes: Vec<u8>) -> (i64, i64) {
+    if std.bytes.is_valid_utf8(bytes) {
+        (1i64, 0i64)
+    } else {
+        (1i64, 1i64)
+    }
+}

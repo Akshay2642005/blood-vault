@@ -2,6 +2,13 @@
 
 All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.
 
+## [Unreleased]
+
+### Added
+
+- **Stage 0 probe workspace.** A standalone `spikes/` Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The `g0-probes` CI job runs the probe harness on Ubuntu and macOS.
+- **Stage 0 evidence.** Six spike notes under `docs/spikes/`, a G0 index, a keychain safety test, and a draft keychain access control ADR record the observed verdicts, fallbacks, and open Linux checks.
+
 ## [v0.1.0] - 2026-12-26
 
 The first Blood-native release of Vault: a local secrets manager in one SQLite file, with no network, sync, or server components.

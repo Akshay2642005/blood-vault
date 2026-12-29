@@ -1,0 +1,24 @@
+namespace probes;
+
+test "keychain script refuses outside paths and cleans up safely" {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.SystemFs, std.sys.Clock.Live } {
+    let cmd = std.sys.command("sh")
+    std.sys.arg(mut cmd, "manual/keychain.sh")
+    std.sys.arg(mut cmd, "safety-tests")
+    let output = std.sys.Process.run_status(cmd) catch {
+        _ => {
+            std.test.fail_msg("keychain safety-tests could not start")
+            return
+        },
+    }
+    match output.status {
+        .Code { code } => {
+            std.test.assert_eq("keychain safety-tests exit code", code, 0u8)
+        },
+        _ => std.test.fail_msg("keychain safety-tests ended without exit code"),
+    }
+    if !std.text.contains(output.stdout.clone(), "safety-tests ok") {
+        std.test.fail_msg("keychain safety-tests reported ok")
+    }
+    }
+}

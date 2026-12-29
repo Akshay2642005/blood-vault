@@ -1,0 +1,34 @@
+namespace wrapper;
+
+pub fn main() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env } {
+    let blood = match std.sys.Env.var("G0_BLOOD_BIN") {
+        Option.Some(v) => v,
+        Option.None => "blood".clone(),
+    }
+    let cmd = std.sys.command(blood)
+    std.sys.arg(mut cmd, "run")
+    std.sys.arg(mut cmd, "probes.main")
+    let args = std.os.args()
+    if args.len() > 0u64 {
+        std.sys.arg(mut cmd, "--")
+        for arg in args {
+            std.sys.arg(mut cmd, arg.clone())
+        }
+    }
+    let output = std.sys.Process.run_status(cmd) catch {
+        _ => {
+            std.sys.Stdio.eprintln("g0 wrapper: cannot start blood run probes.main")
+            return 2u8
+        },
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str(output.stdout)) catch { _ => {} }
+    std.sys.Stdio.write_err_bytes(std.bytes.of_str(output.stderr)) catch { _ => {} }
+    match output.status {
+        .Code { code } => code,
+        .Signal { number } => {
+            let code = 128u8 + number
+            code
+        },
+        _ => 1u8,
+    }
+}

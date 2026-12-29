@@ -1,0 +1,121 @@
+namespace probes;
+
+priv fn sample_specs() -> Vec<CheckSpec> {
+    let xs: Vec<CheckSpec> = [
+        CheckSpec { check: "a.one".clone(), target: "macos-arm64".clone(), probe: "probes/portable.blood".clone(), unknown: "U-01".clone() },
+        CheckSpec { check: "a.two".clone(), target: "macos-arm64".clone(), probe: "probes/portable.blood".clone(), unknown: "U-01".clone() },
+    ]
+    xs
+}
+
+priv fn temp_cleanup_after_failure() -> bool needs { std.sys.Fs } {
+    std.sys.Fs.make_dir_all("/g0tmp") catch { _ => return false }
+    let tmp = std.test.TempDir.new_in("/g0tmp", "vault-g0-harness-") catch {
+        _ => return false,
+    }
+    let path = tmp.join("probe.txt") catch {
+        _ => {
+            tmp.close_quiet()
+            return false
+        },
+    }
+    std.sys.Fs.write(path.clone(), std.bytes.of_str("x")) catch {
+        _ => {
+            tmp.close_quiet()
+            return false
+        },
+    }
+    let failed = false
+    let _ = std.sys.Fs.read_text("/missing-g0-probe-file") catch {
+        _ => {
+            failed = true
+            "".clone()
+        },
+    }
+    tmp.close_quiet()
+    let still_there = std.sys.Fs.exists(path) catch { _ => return false }
+    failed && !still_there
+}
+
+test "result lines accept supported, unsupported and unverified" {
+    let supported = parse_result("check=a.one target=macos-arm64 outcome=supported detail=ok").get()?
+    std.test.assert_eq("outcome", "supported".clone(), supported.outcome)
+    let unsupported = parse_result("check=a.one target=linux-x86_64 outcome=unsupported detail=no").get()?
+    std.test.assert_eq("outcome", "unsupported".clone(), unsupported.outcome)
+    let unverified = parse_result("check=a.one target=macos-arm64 outcome=unverified detail=unknown").get()?
+    std.test.assert_eq("outcome", "unverified".clone(), unverified.outcome)
+}
+
+test "detail escaping round trips controls and backslash" {
+    let raw = "line1\nline2\tend\\x"
+    let line = format_result("a.one".clone(), "macos-arm64".clone(), "supported".clone(), raw.clone())
+    std.test.assert_eq("formatted", "check=a.one target=macos-arm64 outcome=supported detail=line1\\nline2\\tend\\\\x", line.clone())
+    let parsed = parse_result(line).get()?
+    std.test.assert_eq("escaped detail", "line1\\nline2\\tend\\\\x".clone(), parsed.detail)
+}
+
+test "invalid results are rejected" {
+    assert parse_result("".clone()) is .None
+    assert parse_result("check=a target=macos-arm64 outcome=supported") is .None
+    assert parse_result("check=a target=mars outcome=supported detail=x") is .None
+    assert parse_result("check=a target=macos-arm64 outcome=maybe detail=x") is .None
+    assert parse_result("check=a target=macos-arm64 outcome=supported detail=raw\nnewline") is .None
+}
+
+test "validation rejects unknown, duplicate, mismatch and missing results" {
+    let specs = sample_specs()
+    let unknown_lines: Vec<str> = ["check=b target=macos-arm64 outcome=supported detail=x".clone()]
+    let unknown = validate_results(specs.clone(), "macos-arm64".clone(), unknown_lines)
+    assert unknown.len() > 0u64
+    let duplicate_lines: Vec<str> = [
+        "check=a.one target=macos-arm64 outcome=supported detail=x".clone(),
+        "check=a.one target=macos-arm64 outcome=supported detail=y".clone(),
+        "check=a.two target=macos-arm64 outcome=supported detail=x".clone(),
+    ]
+    let duplicate = validate_results(specs.clone(), "macos-arm64".clone(), duplicate_lines)
+    assert duplicate.len() > 0u64
+    let mismatch_lines: Vec<str> = [
+        "check=a.one target=linux-x86_64 outcome=supported detail=x".clone(),
+        "check=a.two target=macos-arm64 outcome=supported detail=x".clone(),
+    ]
+    let mismatch = validate_results(specs.clone(), "macos-arm64".clone(), mismatch_lines)
+    assert mismatch.len() > 0u64
+    let missing_lines: Vec<str> = ["check=a.one target=macos-arm64 outcome=supported detail=x".clone()]
+    let missing = validate_results(specs.clone(), "macos-arm64".clone(), missing_lines)
+    assert missing.len() > 0u64
+    let ok_lines: Vec<str> = [
+        "check=a.two target=macos-arm64 outcome=unverified detail=x".clone(),
+        "check=a.one target=macos-arm64 outcome=supported detail=x".clone(),
+    ]
+    let ok = validate_results(specs.clone(), "macos-arm64".clone(), ok_lines)
+    std.test.assert_eq("valid lines", 0u64, ok.len())
+}
+
+test "registry parser enforces version and columns" {
+    let good = "registry-version=1\na.one|macos-arm64|probes/portable.blood|U-01\n"
+    let parsed = parse_registry(good.clone()).get()?
+    std.test.assert_eq("rows", 1u64, parsed.len())
+    assert parse_registry("registry-version=2\n".clone()) is .None
+    assert parse_registry("registry-version=1\na.one|macos-arm64|/abs|U-01\n".clone()) is .None
+    assert parse_registry("registry-version=1\na.one|macos-arm64|../x|U-01\n".clone()) is .None
+}
+
+test "temp directory is removed after a failed check step" {
+    provide { std.sys.MemFs() } {
+        assert temp_cleanup_after_failure()
+    }
+}
+
+test "q17 invalid UTF-8 bytes are counted without returning values" {
+    let bad = std.bytes.Bytes.new()
+    std.bytes.Bytes.push_byte(mut bad, 0x6fu8)
+    std.bytes.Bytes.push_byte(mut bad, 0xffu8)
+    std.bytes.Bytes.push_byte(mut bad, 0xfdu8)
+    let counts = scan_export_bytes(std.bytes.Bytes.into_vec(bad))
+    std.test.assert_eq("invalid field count", counts.0, 1i64)
+    std.test.assert_eq("invalid byte value count", counts.1, 1i64)
+    let good = std.bytes.of_str("plain text")
+    let ok = scan_export_bytes(good)
+    std.test.assert_eq("valid field count", ok.0, 1i64)
+    std.test.assert_eq("valid invalid count", ok.1, 0i64)
+}

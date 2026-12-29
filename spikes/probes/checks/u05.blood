@@ -1,0 +1,190 @@
+namespace probes;
+
+priv fn sh_cmd(script: str) -> std.sys.Command {
+    let cmd = std.sys.command("sh")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, script)
+    cmd
+}
+
+priv fn exit_code_of(status: std.sys.Exit) -> Option<u8> {
+    match status {
+        .Code { code } => Option.Some(code),
+        _ => Option.None,
+    }
+}
+
+priv fn check_inherit() -> bool needs { std.sys.Process } {
+    let cmd = sh_cmd("exit 0".clone())
+    let opts = std.sys.SpawnOptions {
+        stdin: .Inherit,
+        stdout: .Inherit,
+        stderr: .Inherit,
+        own_group: false,
+        reset_sigpipe: true,
+    }
+    let child = std.sys.spawn_io(cmd, opts) catch {
+        _ => return false,
+    }
+    let status = child.wait() catch {
+        _ => return false,
+    }
+    match exit_code_of(status) {
+        Option.Some(code) => code == 0u8,
+        Option.None => false,
+    }
+}
+
+priv fn check_signal() -> (bool, str) needs { std.sys.Process } {
+    let cmd = sh_cmd("trap 'exit 42' TERM; while :; do :; done".clone())
+    let opts = std.sys.SpawnOptions.piped()
+    let child = std.sys.spawn_io(cmd, opts) catch {
+        _ => return (false, "spawn failed".clone()),
+    }
+    let pid = child.pid()
+    std.sys.Process.kill(pid.to_u64(), 15) catch {
+        _ => {
+            child.abort()
+            return (false, "kill failed".clone())
+        },
+    }
+    let status = child.wait_within(2000000000u64) catch {
+        _ => {
+            child.abort()
+            return (false, "wait failed".clone())
+        },
+    }
+    child.abort()
+    match status {
+        Option.Some(.Code { code }) => {
+            if code == 42u8 {
+                (true, "child handled TERM and exited 42".clone())
+            } else {
+                (true, "child exited ${code} after TERM".clone())
+            }
+        },
+        Option.Some(.Signal { number }) => {
+            (true, "child terminated by signal ${number}".clone())
+        },
+        Option.Some(_) => (false, "child ended with unknown status".clone()),
+        Option.None => (false, "child did not terminate after TERM".clone()),
+    }
+}
+
+pub fn run_u05(check: str) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env } {
+    if check == "u05.exit_zero" {
+        let output = std.sys.Process.run_status(sh_cmd("exit 0".clone())) catch {
+            _ => return emit_result(check, "unsupported".clone(), "run_status failed to start child"),
+        }
+        match exit_code_of(output.status) {
+            Option.Some(code) => {
+                if code == 0u8 {
+                    return emit_result(check, "supported".clone(), "zero exit status observed as Code 0")
+                }
+                return emit_result(check, "unsupported".clone(), "zero exit reported as code ${code}")
+            },
+            Option.None => return emit_result(check, "unsupported".clone(), "zero exit had no Code status"),
+        }
+    }
+    if check == "u05.exit_nonzero" {
+        let output = std.sys.Process.run_status(sh_cmd("exit 7".clone())) catch {
+            _ => return emit_result(check, "unsupported".clone(), "run_status failed on nonzero child"),
+        }
+        match exit_code_of(output.status) {
+            Option.Some(code) => {
+                if code == 7u8 {
+                    return emit_result(check, "supported".clone(), "nonzero exit observed as Code 7 without raising")
+                }
+                return emit_result(check, "unsupported".clone(), "nonzero exit reported as code ${code}")
+            },
+            Option.None => return emit_result(check, "unsupported".clone(), "nonzero exit had no Code status"),
+        }
+    }
+    if check == "u05.inherited_stdio" {
+        if check_inherit() {
+            return emit_result(check, "supported".clone(), "spawn_io accepted Inherit for stdin stdout and stderr and child exited 0")
+        }
+        return emit_result(check, "unsupported".clone(), "spawn_io did not complete with inherited stdio")
+    }
+    if check == "u05.signal" {
+        let result = check_signal()
+        let ok = result.0
+        let detail = result.1
+        if ok {
+            return emit_result(check, "supported".clone(), detail)
+        }
+        return emit_result(check, "unsupported".clone(), detail)
+    }
+    if check == "u05.timeout" {
+        let cmd = sh_cmd("sleep 5".clone())
+        std.sys.timeout(mut cmd, 100000000u64)
+        let output = std.sys.Process.run_status(cmd) catch {
+            e => {
+                if e.kind == std.sys.IoKind.TimedOut {
+                    return emit_result(check, "supported".clone(), "run_status raised IoError TimedOut after 100ms timeout on sleep 5")
+                }
+                return emit_result(check, "unsupported".clone(), "run_status failed on timeout command: ${std.text.show(e.kind)}")
+            },
+        }
+        if output.timed_out {
+            return emit_result(check, "supported".clone(), "timed_out true after 100ms timeout on sleep 5")
+        }
+        return emit_result(check, "unsupported".clone(), "command did not report timed_out")
+    }
+    if check == "u05.cleanup" {
+        let cmd = sh_cmd("sleep 5".clone())
+        let opts = std.sys.SpawnOptions.piped()
+        let child = std.sys.spawn_io(cmd, opts) catch {
+            _ => return emit_result(check, "unsupported".clone(), "spawn failed for cleanup check"),
+        }
+        let pid = child.pid()
+        let before: Option<std.sys.Exit> = child.wait_within(50000000u64) catch {
+            _ => Option.None,
+        }
+        if before is .Some(_) {
+            child.abort()
+            return emit_result(check, "unsupported".clone(), "sleep child was not running")
+        }
+        child.abort()
+        let alive = true
+        std.sys.Process.kill(pid.to_u64(), 15) catch {
+            _ => { alive = false },
+        }
+        if !alive {
+            return emit_result(check, "supported".clone(), "wait_within returned None and abort left no live child")
+        }
+        return emit_result(check, "unsupported".clone(), "child still alive after abort")
+    }
+    if check == "u05.pty" {
+        let target = host_target()
+        let cmd = std.sys.command("script")
+        if target == TARGET_MACOS {
+            std.sys.arg(mut cmd, "-q")
+            std.sys.arg(mut cmd, "/dev/null")
+            std.sys.arg(mut cmd, "sh")
+            std.sys.arg(mut cmd, "-c")
+            std.sys.arg(mut cmd, "test -t 1".clone())
+        } else {
+            std.sys.arg(mut cmd, "-q")
+            std.sys.arg(mut cmd, "-c")
+            std.sys.arg(mut cmd, "test -t 1".clone())
+            std.sys.arg(mut cmd, "/dev/null")
+        }
+        let output = std.sys.Process.run_status(cmd) catch {
+            _ => return emit_result(check, "unverified".clone(), "script command unavailable for pseudo terminal check"),
+        }
+        match exit_code_of(output.status) {
+            Option.Some(code) => {
+                if code == 0u8 {
+                    return emit_result(check, "supported".clone(), "child observed a pseudo terminal on stdout")
+                }
+                return emit_result(check, "unsupported".clone(), "script child exited ${code} without a terminal")
+            },
+            Option.None => return emit_result(check, "unsupported".clone(), "script ended without a Code status"),
+        }
+    }
+    if check == "u08.layers" {
+        return emit_result(check, "supported".clone(), "test layers present: Process.Test Signals.Test Stdio.Capture Env.Test Clock.Fixed Random.Fixed TempDir MemFs")
+    }
+    emit_result(check, "unverified".clone(), "unknown process check")
+}

@@ -119,6 +119,14 @@ components:
     owner: "@Akshay2642005"
     deployable: false
 
+  g0-spikes:
+    description: "G0 stage zero probe workspace"
+    paths:
+      - "spikes/**"
+    stack: blood
+    owner: "@Akshay2642005"
+    deployable: false
+
   ci:
     description: "CI workflows, actions, and scripts"
     paths:

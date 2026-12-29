@@ -1,0 +1,178 @@
+namespace probes;
+
+priv fn path_join(dir: str, name: str) -> str {
+    if std.text.ends_with(dir.clone(), "/") {
+        return "${dir}${name}"
+    }
+    "${dir}/${name}"
+}
+
+priv fn seed_items() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?
+    sql.tx_write(|mut t: sql.Tx| -> () {
+        let _ = t.exec(sql.frag("INSERT INTO items (name) VALUES ('one')"))?
+        let _ = t.exec(sql.frag("INSERT INTO items (name) VALUES ('two')"))?
+    })?
+}
+
+pub fn is_u02_check(check: str) -> bool {
+    check == "u02.online_backup" || check == "u02.vacuum_into"
+}
+
+pub fn is_u04_check(check: str) -> bool {
+    check == "u04.version" || check == "u04.foreign_keys_setting" || check == "u04.foreign_key_enforcement" || check == "u04.secure_delete" || check == "u04.fts5_rebuild"
+}
+
+pub fn run_u02_backup(check: str, backup: str) -> (str, str) needs { sql.Db, std.sys.Stdio } {
+    if check == "u02.online_backup" {
+        return ("unsupported".clone(), "sql.sqlite 0.0.22 exports no Online Backup API; verified by package source inspection".clone())
+    }
+    let seed_error = ""
+    seed_items() catch {
+        e => { seed_error = "unverified: source setup failed: ${std.text.show(e)}".clone() },
+    }
+    if seed_error.len() > 0u64 {
+        return ("unverified".clone(), seed_error)
+    }
+    let vacuum_sql = "VACUUM INTO '${backup}'"
+    let backup_error = ""
+    sql.exec_script(vacuum_sql) catch {
+        e => { backup_error = "VACUUM INTO failed while source stayed open: ${std.text.show(e)}".clone() },
+    }
+    if backup_error.len() > 0u64 {
+        return ("unsupported".clone(), backup_error)
+    }
+    ("backup_ok".clone(), "VACUUM INTO created a backup while source stayed open".clone())
+}
+
+pub fn run_u02_restore() -> (str, str) needs { sql.Db, std.sys.Stdio } {
+    let integrity = sql.scalar<str>("PRAGMA integrity_check", []) catch {
+        e => return ("unverified".clone(), "restore integrity query failed: ${std.text.show(e)}")
+    }
+    if integrity != "ok" {
+        return ("unsupported".clone(), "restore integrity_check returned ${integrity}")
+    }
+    let count = sql.scalar<i64>("SELECT COUNT(*) FROM items", []) catch {
+        e => return ("unsupported".clone(), "restore row query failed: ${std.text.show(e)}")
+    }
+    if count != 2i64 {
+        return ("unsupported".clone(), "restore row count ${count} want 2")
+    }
+    ("supported".clone(), "VACUUM INTO created a backup while source stayed open; restore passed integrity_check and row compare".clone())
+}
+
+pub fn run_u04(check: str, dbpath: str) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Stdio } {
+    let result = u04_result(check.clone(), dbpath)
+    emit_result(check, result.0, result.1)
+}
+
+priv fn u04_result(check: str, dbpath: str) -> (str, str) needs { sql.Db, std.sys.Fs } {
+        if check == "u04.version" {
+            let version = sql.scalar<str>("SELECT sqlite_version()", []) catch {
+                e => return ("unverified".clone(), "sqlite_version query failed: ${std.text.show(e)}")
+            }
+            return ("supported".clone(), "sqlite_version=${version}; sql.sqlite.Open sets WAL mode".clone())
+        }
+        if check == "u04.foreign_keys_setting" {
+            let enabled = sql.scalar<i64>("PRAGMA foreign_keys", []) catch {
+                e => return ("unverified".clone(), "foreign_keys query failed: ${std.text.show(e)}")
+            }
+            if enabled == 1i64 {
+                return ("supported".clone(), "PRAGMA foreign_keys returned 1".clone())
+            }
+            return ("unsupported".clone(), "PRAGMA foreign_keys returned ${enabled}".clone())
+        }
+        if check == "u04.foreign_key_enforcement" {
+            sql.exec_script("CREATE TABLE parent (id INTEGER PRIMARY KEY)") catch {
+                _ => return ("unverified".clone(), "parent setup failed".clone())
+            }
+            sql.exec_script("CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL REFERENCES parent(id))") catch {
+                _ => return ("unverified".clone(), "child setup failed".clone())
+            }
+            let rejected = false
+            sql.exec("INSERT INTO child (id, parent_id) VALUES (1, 99)", []) catch {
+                _ => { rejected = true
+                0i64 }
+            }
+            if !rejected {
+                return ("unsupported".clone(), "foreign key violation was accepted".clone())
+            }
+            sql.exec("INSERT INTO parent (id) VALUES (99)", []) catch {
+                _ => return ("unverified".clone(), "valid parent insert failed".clone())
+            }
+            sql.exec("INSERT INTO child (id, parent_id) VALUES (1, 99)", []) catch {
+                _ => return ("unsupported".clone(), "valid child insert failed after parent".clone())
+            }
+            return ("supported".clone(), "foreign key violation rejected and valid child insert accepted".clone())
+        }
+        if check == "u04.secure_delete" {
+            sql.exec_script("CREATE TABLE wipe_test (val TEXT)") catch {
+                _ => return ("unverified".clone(), "setup failed".clone())
+            }
+            sql.exec_script("PRAGMA secure_delete=ON") catch {
+                _ => return ("unsupported".clone(), "PRAGMA secure_delete=ON failed".clone())
+            }
+            let setting = sql.scalar<i64>("PRAGMA secure_delete", []) catch {
+                _ => return ("unsupported".clone(), "PRAGMA secure_delete query failed".clone())
+            }
+            sql.exec("INSERT INTO wipe_test (val) VALUES ('G0MARKERWIPE0123456789')", []) catch {
+                _ => return ("unverified".clone(), "marker insert failed".clone())
+            }
+            sql.exec("DELETE FROM wipe_test", []) catch {
+                _ => return ("unverified".clone(), "marker delete failed".clone())
+            }
+            sql.exec_script("PRAGMA wal_checkpoint(TRUNCATE)") catch {
+                _ => return ("unverified".clone(), "checkpoint failed".clone())
+            }
+            let bytes = std.sys.Fs.read(dbpath.clone()) catch {
+                _ => return ("unverified".clone(), "database read failed".clone()),
+            }
+            let needle = std.bytes.of_str("G0MARKERWIPE0123456789")
+            if contains_bytes(bytes, needle) {
+                return ("unsupported".clone(), "PRAGMA secure_delete returned ${setting} but deleted marker remained in main file".clone())
+            }
+            return ("supported".clone(), "PRAGMA secure_delete returned ${setting}; deleted marker absent from main file after checkpoint; before restore only".clone())
+        }
+        if check == "u04.fts5_rebuild" {
+            sql.exec_script("CREATE VIRTUAL TABLE fts_probe USING fts5(body)") catch {
+                _ => return ("unsupported".clone(), "FTS5 table creation failed".clone())
+            }
+            sql.exec_script("INSERT INTO fts_probe (body) VALUES ('alpha beta')") catch {
+                _ => return ("unsupported".clone(), "FTS5 insert failed".clone())
+            }
+            sql.exec_script("INSERT INTO fts_probe (fts_probe) VALUES ('rebuild')") catch {
+                _ => return ("unsupported".clone(), "FTS5 rebuild command failed".clone())
+            }
+            let count = sql.scalar<i64>("SELECT COUNT(*) FROM fts_probe WHERE fts_probe MATCH 'alpha'", []) catch {
+                _ => return ("unsupported".clone(), "FTS5 match query failed".clone())
+            }
+            if count == 1i64 {
+                return ("supported".clone(), "FTS5 table created, rebuilt and matched; before restore only because no U-02 restore route passed".clone())
+            }
+            return ("unsupported".clone(), "FTS5 match returned ${count}".clone())
+        }
+        ("unverified".clone(), "unknown U-04 check".clone())
+}
+
+priv fn contains_bytes(haystack: Vec<u8>, needle: Vec<u8>) -> bool {
+    if needle.len() == 0u64 || haystack.len() < needle.len() {
+        return false
+    }
+    let i: u64 = 0u64
+    while i + needle.len() <= haystack.len() {
+        let j: u64 = 0u64
+        let same = true
+        while j < needle.len() {
+            if haystack[i + j] != needle[j] {
+                same = false
+                break
+            }
+            j += 1u64
+        }
+        if same {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}

@@ -141,6 +141,39 @@ jobs:
       - name: Smoke test the binary
         run: bash .github/scripts/ci/smoke.sh ./vault
 
+  g0-probes:
+    name: g0-probes (${{ matrix.os }})
+    needs: gate
+    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-blood
+        with:
+          version: "0.0.22"
+      - name: Verify Blood toolchain version
+        run: |
+          set -euo pipefail
+          blood --version | tee /tmp/blood-version.txt
+          grep -q "0.0.22" /tmp/blood-version.txt
+      - name: Fetch probe dependencies
+        working-directory: spikes
+        run: blood pkg fetch
+      - name: Run probe harness tests
+        working-directory: spikes
+        run: blood test
+      - name: Run portable G0 probes
+        working-directory: spikes
+        run: blood run probes/portable.blood
+
   # ───────────────────────────────────────────────────────────────────────────
   # Security: PR-scoped. Deep scanning lives in security.yml (main + weekly).
   # ───────────────────────────────────────────────────────────────────────────
@@ -181,7 +214,7 @@ jobs:
   # ───────────────────────────────────────────────────────────────────────────
   pr-summary:
     name: pr-summary
-    needs: [gate, check, lint, test, build, dependency-review, secret-scan]
+    needs: [gate, check, lint, test, build, g0-probes, dependency-review, secret-scan]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -202,11 +235,12 @@ jobs:
           LINT: ${{ needs.lint.result }}
           TEST: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
+          G0: ${{ needs.g0-probes.result }}
           DEPS: ${{ needs.dependency-review.result }}
           SECRETS: ${{ needs.secret-scan.result }}
         run: |
           verdict="pass"
-          for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${DEPS}" "${SECRETS}"; do
+          for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${G0}" "${DEPS}" "${SECRETS}"; do
             case "$r" in failure|cancelled) verdict="fail" ;; esac
           done
           {
@@ -223,6 +257,7 @@ jobs:
             echo "| lint | ${LINT} |"
             echo "| test | ${TEST} |"
             echo "| build | ${BUILD} |"
+            echo "| g0-probes | ${G0} |"
             echo "| dependency-review | ${DEPS} |"
             echo "| secret-scan | ${SECRETS} |"
             if [ "${RUN_CI}" = "true" ] && [ "${WORKSPACE}" = "false" ]; then
