@@ -1,7 +1,7 @@
 # 0002. Stage 0 capability spikes
 
 Date: 2026-12-29
-Status: In Progress
+Status: Accepted
 
 ## Summary
 
