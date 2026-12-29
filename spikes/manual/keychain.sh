@@ -18,7 +18,12 @@ cleanup() {
         esac
     fi
 }
-trap cleanup EXIT INT TERM HUP
+on_signal() {
+    cleanup
+    exit 143
+}
+trap cleanup EXIT
+trap on_signal INT TERM HUP
 
 fail() {
     echo "keychain-probe: $1" >&2
@@ -178,7 +183,7 @@ safety_tests() {
 
     # Refuse path outside temporary directory.
     if VAULT_PROBE_SECURITY_BIN="$fake" FAKE_SECURITY_LOG="$log" HOME="$base/home" \
-        TMPDIR="$base/tmp" sh "$0" validate-only "/tmp" "$outside" >/dev/null 2>&1; then
+        TMPDIR="$base/tmp" sh "$0" validate-only "$base/other-root" "$outside" >/dev/null 2>&1; then
         fail "outside path was accepted"
     fi
     [ "$(cat "$outside")" = "canary-outside" ] || fail "outside canary changed"
@@ -199,14 +204,11 @@ safety_tests() {
     [ "$(cat "$login")" = "canary-login" ] || fail "login canary changed after probe"
     [ "$(cat "$outside")" = "canary-outside" ] || fail "outside canary changed after probe"
 
-    # Interruption cleanup: fake security sleeps, send TERM to the script.
-    FAKE_SECURITY_MODE=sleep VAULT_PROBE_SECURITY_BIN="$fake" FAKE_SECURITY_LOG="$log" \
-        HOME="$base/home" TMPDIR="$base/tmp" sh "$0" probe >/dev/null 2>&1 &
-    pid=$!
-    sleep 0.3
-    kill -TERM "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-    sleep 0.1
+    # Interruption cleanup: send TERM to the script after it creates its temp directory.
+    if VAULT_PROBE_SECURITY_BIN="$fake" FAKE_SECURITY_LOG="$log" HOME="$base/home" \
+        TMPDIR="$base/tmp" sh "$0" interrupt-probe >/dev/null 2>&1; then
+        fail "interrupt probe exited zero"
+    fi
     if [ -n "$(find "$base/tmp" -maxdepth 1 -name 'vault-g0-keychain.*' -print)" ]; then
         fail "temp directory left after interruption"
     fi
@@ -224,6 +226,13 @@ if [ "$MODE" = "safety-tests" ]; then
 fi
 if [ "$MODE" = "probe" ]; then
     run_probe
+    exit 0
+fi
+if [ "$MODE" = "interrupt-probe" ]; then
+    make_root
+    touch "$ROOT/active"
+    kill -TERM $$
+    echo "still alive after TERM"
     exit 0
 fi
 fail "usage: keychain.sh probe | safety-tests | validate-only <root-or-path> <keychain-path>"

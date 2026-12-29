@@ -270,9 +270,9 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.
                     return emit_result(check, "unsupported".clone(), "source fixture hashes changed during scan")
                 }
                 if invalid > 0i64 {
-                    return emit_result(check, "unsupported".clone(), "manifest_files=${paths.len()} invalid_utf8=${invalid} fields=${invalid_fields} blob_cells_excluded=${excluded_blobs} skipped=${skipped}")
+                    return emit_result(check, "unsupported".clone(), "manifest_files=${before.2} invalid_utf8=${invalid} fields=${invalid_fields} blob_cells_excluded=${excluded_blobs} skipped=${skipped}")
                 }
-                return emit_result(check, "supported".clone(), "manifest_files=${paths.len()} hashes_ok_before_after=true text_fields_scanned=${text_fields} invalid_utf8=0 blob_cells_excluded=${excluded_blobs} skipped_missing=${skipped}")
+                return emit_result(check, "supported".clone(), "manifest_files=${before.2} hashes_ok_before_after=true text_fields_scanned=${text_fields} invalid_utf8=0 blob_cells_excluded=${excluded_blobs} skipped_missing=${skipped}")
             }
 
             if check == "u06.json" {
