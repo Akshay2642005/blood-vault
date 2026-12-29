@@ -1,3 +1,18 @@
 test "version is 0.1.1" {
     std.test.assert_eq("version", "0.1.1".clone(), vault.version())
 }
+
+
+test "dispatch help and completion do not use the database" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Empty, std.sys.SystemFs, std.sys.Clock.Fixed, sql.sqlite.Memory, vault.auth.PasswordPrompt.Fixed("unused"), std.sys.Random.Fixed, std.sys.Process.Test } {
+        let code = vault.cli.dispatch(["help".clone()], vault.config.defaults())
+        std.test.assert_eq("help exit", code, 0u8)
+        let help_out = std.sys.Stdio.Capture.stdout_bytes()
+        assert help_out.len() > 0u64
+        std.sys.Stdio.Capture.clear_stdout()
+        let comp_code = vault.cli.dispatch(["completion".clone(), "bash".clone()], vault.config.defaults())
+        std.test.assert_eq("completion exit", comp_code, 0u8)
+        let comp_out = std.sys.Stdio.Capture.stdout_bytes()
+        assert comp_out.len() > 0u64
+    }
+}
