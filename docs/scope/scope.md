@@ -11,22 +11,22 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
-| 1 | Stage 0 spikes | Foundation | in-progress |
+| 1 | Stage 0 spikes | Foundation | done |
 
 ## Foundations
 
-### 1. Stage 0 spikes · in-progress
+### 1. Stage 0 spikes · done
 
 Answer the open toolchain and platform questions with evidence, so later security and CLI work rests on proven capabilities.
 
 **Done when:** every scoped unknown has a recorded `GO` or `NO GO` verdict with a fallback, the required `g0-probes` CI job passes on both targets, and the G0 index is signed off.
 
 - [x] Design it (spec): `/architect stage 0 spikes`
-- [ ] Build it: `/develop stage 0 spikes`
+- [x] Build it: `/develop stage 0 spikes`
    - [x] Probe workspace, portable runner, required CI job, and the U-01 transaction proof (AC-2, AC-3, AC-11, AC-12)
    - [x] SQLite capability and file mode evidence (AC-4, AC-5)
    - [x] Process, JSON, and fixture evidence (AC-6, AC-7, AC-9)
-   - [ ] Keychain decision, G0 index, and signoff (AC-1, AC-8, AC-10, AC-13)
-- [ ] Verify it: `/check verify stage 0 spikes`
+   - [x] Keychain decision, G0 index, and signoff (AC-1, AC-8, AC-10, AC-13)
+- [x] Verify it: `/check verify stage 0 spikes`
 
 Spec [0002](../specs/0002-stage-0-spikes.md) · code (filled by /develop)
