@@ -144,7 +144,6 @@ jobs:
   g0-probes:
     name: g0-probes (${{ matrix.os }})
     needs: gate
-    if: needs.gate.outputs.run-ci == 'true' && needs.gate.outputs.workspace == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
