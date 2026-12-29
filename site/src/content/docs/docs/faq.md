@@ -5,7 +5,7 @@ description: "Answers to common Vault questions about local storage, recovery, m
 
 ## Is Vault production-ready?
 
-No. Vault 0.1.0 is pre-alpha. The Blood toolchain and its official crypto and SQLite libraries are pre-alpha and unaudited. Use Vault as a local developer tool, not as a production security boundary. Vault has not been audited.
+No. Vault 0.1.1 is pre-alpha. The Blood toolchain and its official crypto and SQLite libraries are pre-alpha and unaudited. Use Vault as a local developer tool, not as a production security boundary. Vault has not been audited.
 
 ## Does Vault sync, use Postgres, or talk to a server?
 
@@ -29,7 +29,7 @@ No. Vault never stores the master password and derives the encryption key from i
 
 ## Can I change my master password?
 
-There is no master-password change command in this release. Changing it would require decrypting and re-encrypting data or adding a new rotation feature; Vault 0.1.0 does not implement either.
+There is no master-password change command in this release. Changing it would require decrypting and re-encrypting data or adding a new rotation feature; Vault 0.1.1 does not implement either.
 
 ## Why does `vault version` not print a version number?
 

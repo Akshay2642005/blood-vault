@@ -1,6 +1,6 @@
 namespace vault.domain
 
-pub const VERSION: str = "0.1.0"
+pub const VERSION: str = "0.1.1"
 
 pub const ENV_DEVELOPMENT: str = "development"
 pub const ENV_STAGING: str = "staging"

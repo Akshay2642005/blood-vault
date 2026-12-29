@@ -10,3 +10,5 @@ test "prescan reads config option" {
     let found = vault.cli.prescan_config(args)
     std.test.assert_eq("config path", "my.yaml".clone(), found ?? "".clone())
 }
+
+

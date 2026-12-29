@@ -3,7 +3,7 @@ title: "Compatibility"
 description: "How Vault keeps Go-era schema version 1 databases, Argon2id and AES-GCM envelopes, CLI exports, aliases, and fixture files compatible with Go Vault files."
 ---
 
-Vault 0.1.0 preserves the Go-era schema version 1 database layout and crypto formats. Existing vault files open with the same master password without a migration step or re-encryption.
+Vault 0.1.1 preserves the Go-era schema version 1 database layout and crypto formats. Existing vault files open with the same master password without a migration step or re-encryption.
 
 ## Database compatibility
 

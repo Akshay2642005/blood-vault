@@ -31,7 +31,7 @@ Global options:
   --color <auto|always|never>       Color output mode
   --no-color                        Disable color
   --help, -h                        Show help
-  --version, -V                     Show binary version (0.1.0)
+  --version, -V                     Show binary version (0.1.1)
 
 Exit codes: 0 success, 1 runtime or lookup error, 2 usage error."#
 }

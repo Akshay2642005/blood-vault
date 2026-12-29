@@ -70,7 +70,7 @@ pub fn early_exit(args: Vec<str>) -> Option<u8> needs { std.sys.Stdio, std.sys.E
         let a = args[i]
         if a == "--" { break }
         if a == "--version" || a == "-V" {
-            print_out("0.1.0\n")
+            print_out("0.1.1\n")
             return .Some(0u8)
         }
         if a == "--help" || a == "-h" {
@@ -398,7 +398,7 @@ priv fn run_dispatch(
         return 0u8
     }
     if globals.version {
-        print_out("0.1.0\n")
+        print_out("0.1.1\n")
         return 0u8
     }
     if tokens.len() == 0u64 {

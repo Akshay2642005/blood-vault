@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -79,7 +79,7 @@ jobs:
           cp README.md staging/README.md
           cp -R migrations staging/migrations
           tar -C staging -czf "dist/blood-vault-${{ matrix.target }}.tar.gz" vault install.sh README.md migrations
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-${{ matrix.target }}
           path: dist/blood-vault-${{ matrix.target }}.tar.gz
@@ -90,14 +90,15 @@ jobs:
     name: publish release
     needs: build
     if: github.ref_type == 'tag' && inputs.dry-run != true
+    environment: release
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: release-*
           path: dist
@@ -109,13 +110,20 @@ jobs:
           cd dist
           sha256sum blood-vault-*.tar.gz > SHA256SUMS
           cat SHA256SUMS
-      - name: Publish GitHub release
+      - name: Build release notes from CHANGELOG
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          node .github/scripts/release-notes.mjs "$version"
+          test -s release-notes.md
+      - name: Publish GitHub release as prerelease
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --title "blood-vault $GITHUB_REF_NAME" --generate-notes --verify-tag
+            gh release create "$GITHUB_REF_NAME" --title "blood-vault $GITHUB_REF_NAME" --notes-file release-notes.md --prerelease --latest=false --verify-tag
           fi
           gh release upload "$GITHUB_REF_NAME" dist/blood-vault-*.tar.gz dist/SHA256SUMS --clobber
