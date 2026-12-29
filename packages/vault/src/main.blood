@@ -37,6 +37,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty,
         return 1u8
     }
     let migrations_dir = resolve_migrations_dir()
+    if !vault.sqlite.prepare_primary_file(primary_path.clone()) {
+        std.sys.Stdio.eprintln("vault: failed to prepare database permissions")
+        return 1u8
+    }
     let code = try {
         provide {
             std.sys.Clock.Live,
@@ -59,6 +63,9 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty,
             }
             if !migrated {
                 std.sys.Stdio.eprintln("vault: failed to prepare database migrations")
+                1u8
+            } else if !vault.sqlite.harden_database_files(primary_path.clone()) {
+                std.sys.Stdio.eprintln("vault: failed to set database permissions")
                 1u8
             } else {
                 vault.cli.dispatch(args.clone(), cfg.clone())

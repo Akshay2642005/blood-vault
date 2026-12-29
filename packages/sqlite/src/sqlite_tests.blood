@@ -54,3 +54,65 @@ test "restore rejects missing or invalid backup" {
         assert invalid
     }
 }
+
+
+
+priv fn verify_private_modes(dir: str) -> bool needs { std.sys.Fs } {
+    let file = "${dir}/secret.txt"
+    vault.sqlite.write_private_file(file.clone(), std.bytes.of_str("secret")) catch { _ => return false }
+    let file_stat = std.sys.Fs.stat(file.clone()) catch { _ => return false }
+    if (file_stat.mode & 511u16) != 384u16 { return false }
+    let private_dir = "${dir}/private"
+    std.sys.Fs.create_dir_mode(private_dir.clone(), 448u32) catch { _ => return false }
+    let dir_stat = std.sys.Fs.stat(private_dir.clone()) catch { _ => return false }
+    if (dir_stat.mode & 511u16) != 448u16 { return false }
+    true
+}
+
+priv fn verify_symlink_and_hardening(dir: str) -> bool needs { std.sys.Fs } {
+    let target = "${dir}/target.txt"
+    std.sys.Fs.write(target.clone(), std.bytes.of_str("safe")) catch { _ => return false }
+    let link = "${dir}/link.txt"
+    std.sys.Fs.symlink(target.clone(), link.clone()) catch { _ => return false }
+    let refused = false
+    vault.sqlite.write_private_file(link.clone(), std.bytes.of_str("bad")) catch { _ => { refused = true } }
+    if !refused { return false }
+    let kept = std.sys.Fs.read_text(target.clone()) catch { _ => return false }
+    if kept != "safe" { return false }
+    let primary = "${dir}/vault.db"
+    let wal = "${primary}-wal"
+    std.sys.Fs.write(primary.clone(), std.bytes.of_str("db")) catch { _ => return false }
+    std.sys.Fs.write(wal.clone(), std.bytes.of_str("wal")) catch { _ => return false }
+    if !vault.sqlite.harden_database_files(primary.clone()) { return false }
+    let p_stat = std.sys.Fs.stat(primary.clone()) catch { _ => return false }
+    let w_stat = std.sys.Fs.stat(wal.clone()) catch { _ => return false }
+    (p_stat.mode & 511u16) == 384u16 && (w_stat.mode & 511u16) == 384u16
+}
+
+test "private files and directories use owner only modes" {
+    provide { std.sys.SystemFs, std.sys.Env.Empty } {
+        let tmp = std.test.TempDir.with_prefix("vault-sec10-") catch {
+            _ => {
+                std.test.fail_msg("temp dir failed")
+                return
+            },
+        }
+        let ok = verify_private_modes(tmp.path().clone())
+        tmp.close_quiet()
+        std.test.assert_eq("private modes", ok, true)
+    }
+}
+
+test "private writes and hardening reject symlinks and fix existing modes" {
+    provide { std.sys.SystemFs, std.sys.Env.Empty } {
+        let tmp = std.test.TempDir.with_prefix("vault-sec10-hard-") catch {
+            _ => {
+                std.test.fail_msg("temp dir failed")
+                return
+            },
+        }
+        let ok = verify_symlink_and_hardening(tmp.path().clone())
+        tmp.close_quiet()
+        std.test.assert_eq("symlink and hardening", ok, true)
+    }
+}

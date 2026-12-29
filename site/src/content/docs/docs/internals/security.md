@@ -27,7 +27,7 @@ Vault 0.1.0 is pre-alpha. Blood and its official crypto and SQLite libraries are
 - **Weak master passwords:** offline guessing against the SQLite file depends on password strength. Argon2id slows guesses, but there is no recovery key or rate limiting on a copied database.
 - **Lost passwords:** Vault has no recovery mechanism. Without the master password, encrypted values and backups cannot be recovered.
 - **Lost backups:** backups are explicit local files. There is no cloud sync or automatic backup.
-- **Plaintext exports and backups on disk:** backups contain encrypted values but are still sensitive; unmasked exports contain plaintext. Both rely on your filesystem permissions and handling.
+- **Plaintext exports and backups on disk:** backups contain encrypted values but are still sensitive; unmasked exports contain plaintext. Vault writes these files with mode `0600`, but anyone with your OS account can still read them.
 - **Hardware tokens or remote key services:** none are supported.
 
 ## Cryptographic design
@@ -107,7 +107,7 @@ Session caching is disabled under ADR-0004:
 
 - Primary database defaults to `~/.local/share/vault/vault.db` with SQLite WAL mode and foreign keys through `sql.sqlite.Open`.
 - Backups are encrypted SQLite copies; restore keeps a `<primary>.pre-restore` copy of the previous primary when one exists.
-- Export writes atomically and warns when unmasked. Export and backup files are intended to use mode `0600` where supported.
+- Export, backup, pre-restore, primary database, and sidecar files use mode `0600` explicitly, independent of umask. Symlink destinations are rejected. Export writes atomically and warns when unmasked.
 - The installer verifies release archive checksums when `SHA256SUMS` includes the asset. `VAULT_LOCAL_TARBALL` skips verification.
 - Never commit a vault file, backup, plaintext export, or real secret to a repository. Test fixtures in the repository use dummy values and `VaultFixture1!`, which must never be used for real vaults.
 

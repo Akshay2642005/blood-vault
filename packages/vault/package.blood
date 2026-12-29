@@ -8,6 +8,7 @@ Package {
         Dep { name: "vault.config", caps: [.Fs, .Env] }
         Dep { name: "vault.auth", caps: [.Stdio, .Tty, .Process, .Env, .Fs] }
         Dep { name: "vault.store", caps: [.Clock, .Random, .Fs] }
+        Dep { name: "vault.sqlite", caps: [.Clock, .Random, .Fs, .Stdio] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
     ]
