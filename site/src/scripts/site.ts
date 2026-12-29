@@ -5,11 +5,11 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 /* ---------- Sound: opt-in, original low heartbeat + mechanical latch cues ---------- */
 
 const SOUND_KEY = "vault:sound";
-let soundEnabled = true;
+let soundEnabled = false;
 try {
-  if (window.localStorage.getItem(SOUND_KEY) === "0") soundEnabled = false;
+  if (window.localStorage.getItem(SOUND_KEY) === "1") soundEnabled = true;
 } catch {
-  soundEnabled = true;
+  soundEnabled = false;
 }
 
 let audioCtx: AudioContext | null = null;

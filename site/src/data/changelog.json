@@ -2,6 +2,38 @@
   "intro": "All notable changes to Vault are documented here. Releases are tagged, built in CI on Linux x86_64 and macOS arm64, checksummed, and published on GitHub.",
   "releases": [
     {
+      "tag": "Unreleased",
+      "version": "Unreleased",
+      "date": "",
+      "label": "",
+      "summaryHtml": "",
+      "sections": []
+    },
+    {
+      "tag": "v0.1.1",
+      "version": "0.1.1",
+      "date": "2026-12-29",
+      "label": "",
+      "summaryHtml": "",
+      "sections": [
+        {
+          "heading": "Security",
+          "itemsHtml": [
+            "Hardened file modes to explicit <code>0600</code> for the database, sidecars, backups, pre-restore files, and exports, with symlink rejection. Added real filesystem mode tests.",
+            "Disabled macOS Keychain session caching and the Touch ID helper under ADR-0004. Vault no longer reads or writes <code>vault.master</code> or <code>vault.session</code>, passes keys in argv, uses <code>-A</code>, or compiles and runs Swift helpers from <code>~/.cache/vault</code>. <code>vault lock --forget</code> removes legacy Keychain items without reading them."
+          ]
+        },
+        {
+          "heading": "Added",
+          "itemsHtml": [
+            "Added threat model v1, security checklist, compatibility policy, and a CI check for removed documentation claims.",
+            "<b>Stage 0 probe workspace.</b> A standalone <code>spikes/</code> Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The <code>g0-probes</code> CI job runs the probe harness on Ubuntu and macOS.",
+            "<b>Stage 0 evidence.</b> Six spike notes under <code>docs/spikes/</code>, a G0 index, a keychain safety test, and a draft keychain access control ADR record the observed verdicts, fallbacks, and open Linux checks."
+          ]
+        }
+      ]
+    },
+    {
       "tag": "v0.1.0",
       "version": "0.1.0",
       "date": "2026-12-26",

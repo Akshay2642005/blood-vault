@@ -25,9 +25,19 @@ runs:
       run: |
         set -euo pipefail
         installer="${RUNNER_TEMP:-/tmp}/blood-install.sh"
+        expected="1ea6e84a721766502bac2cdcb22c96eb5157e161f321ef13d95f656d68ffc6cd"
+        case "$BLOOD_VERSION" in
+          0.0.22) ;;
+          *) echo "setup-blood: no pinned installer checksum for $BLOOD_VERSION" >&2; exit 1 ;;
+        esac
         curl -fsSL \
-          "https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh" \
+          "https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.sh" \
           -o "$installer"
+        actual="$(shasum -a 256 "$installer" 2>/dev/null | awk '{print $1}' || sha256sum "$installer" | awk '{print $1}')"
+        if [ "$actual" != "$expected" ]; then
+          echo "setup-blood: installer checksum mismatch" >&2
+          exit 1
+        fi
         sh "$installer" --version "$BLOOD_VERSION"
         echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
         "$HOME/.blood/bin/blood" --version

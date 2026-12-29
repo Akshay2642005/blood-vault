@@ -1,6 +1,6 @@
 Package {
     name: "vault.auth"
-    version: "0.1.0"
+    version: "0.1.1"
     src: "src"
     caps: [.Stdio, .Tty, .Process, .Env]
     test_caps: [.Stdio, .Tty, .Process, .Env]

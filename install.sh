@@ -3,13 +3,15 @@ set -euo pipefail
 
 REPO="${VAULT_REPO:-Akshay2642005/vault}"
 VERSION="${VAULT_VERSION:-}"
+INSECURE="${VAULT_INSECURE:-0}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; shift 2 ;;
     --version=*) VERSION="${1#--version=}"; shift ;;
+    --insecure) INSECURE=1; shift ;;
     -h|--help)
-      echo "Usage: install.sh [--version VERSION]"
-      echo "Environment: VAULT_VERSION, VAULT_INSTALL_DIR, VAULT_SHARE_DIR, VAULT_LOCAL_TARBALL, VAULT_DOWNLOAD_BASE"
+      echo "Usage: install.sh [--version VERSION] [--insecure]"
+      echo "Environment: VAULT_VERSION, VAULT_INSECURE, VAULT_INSTALL_DIR, VAULT_SHARE_DIR, VAULT_LOCAL_TARBALL, VAULT_DOWNLOAD_BASE"
       exit 0 ;;
     *) echo "install.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -52,14 +54,22 @@ else
   base="${VAULT_DOWNLOAD_BASE:-https://github.com/${REPO}/releases/download/v${VERSION}}"
   archive="$tmp/blood-vault-${target}.tar.gz"
   curl -fsSL "${base}/blood-vault-${target}.tar.gz" -o "$archive"
-  if curl -fsSL "${base}/SHA256SUMS" -o "$tmp/SHA256SUMS" 2>/dev/null; then
+  if [ "$INSECURE" = "1" ]; then
+    echo "install.sh: WARNING: --insecure skips checksum verification" >&2
+  else
+    if ! curl -fsSL "${base}/SHA256SUMS" -o "$tmp/SHA256SUMS"; then
+      echo "install.sh: SHA256SUMS is required for remote installs; pass --insecure only if you accept the risk" >&2
+      exit 1
+    fi
     expected="$(awk -v f="blood-vault-${target}.tar.gz" '$2 == f || $2 == "*"f { print $1 }' "$tmp/SHA256SUMS" | head -n 1)"
-    if [ -n "$expected" ]; then
-      actual="$(shasum -a 256 "$archive" 2>/dev/null | awk '{print $1}' || sha256sum "$archive" | awk '{print $1}')"
-      if [ "$expected" != "$actual" ]; then
-        echo "install.sh: checksum mismatch for blood-vault-${target}.tar.gz" >&2
-        exit 1
-      fi
+    if [ -z "$expected" ]; then
+      echo "install.sh: SHA256SUMS has no entry for blood-vault-${target}.tar.gz; pass --insecure only if you accept the risk" >&2
+      exit 1
+    fi
+    actual="$(shasum -a 256 "$archive" 2>/dev/null | awk '{print $1}' || sha256sum "$archive" | awk '{print $1}')"
+    if [ "$expected" != "$actual" ]; then
+      echo "install.sh: checksum mismatch for blood-vault-${target}.tar.gz" >&2
+      exit 1
     fi
   fi
 fi

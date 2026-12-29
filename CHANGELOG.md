@@ -4,6 +4,8 @@ All notable changes to Vault are documented here. Releases are tagged, built in 
 
 ## [Unreleased]
 
+## [v0.1.1] - 2026-12-29
+
 ### Security
 
 - Hardened file modes to explicit `0600` for the database, sidecars, backups, pre-restore files, and exports, with symlink rejection. Added real filesystem mode tests.

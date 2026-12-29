@@ -3,7 +3,7 @@ title: "Environment & exit codes"
 description: "Reference for Vault runtime environment variables, install-script variables, color and prompt behavior, exit codes, and child status mapping for vault run."
 ---
 
-This page lists environment variables Vault reads, installer variables, output behavior, and exit code rules for version 0.1.0.
+This page lists environment variables Vault reads, installer variables, output behavior, and exit code rules for version 0.1.1.
 
 ## Runtime environment variables
 

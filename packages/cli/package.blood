@@ -1,6 +1,6 @@
 Package {
     name: "vault.cli"
-    version: "0.1.0"
+    version: "0.1.1"
     src: "src"
     deps: [
         Dep { name: "vault.domain" }
@@ -12,6 +12,7 @@ Package {
         Dep { name: "vault.ui" }
         Dep { name: "yaml", source: .Blood, caps: [] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
     ]
     caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Tty, .Process, .Scheduler]
     test_caps: [.Clock, .Random, .Fs, .Env, .Stdio, .Tty, .Process, .Scheduler]
