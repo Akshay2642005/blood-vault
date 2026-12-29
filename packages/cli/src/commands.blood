@@ -417,7 +417,7 @@ priv fn handle_export(rest: Vec<str>, globals: Globals, config: vault.config.Con
         format_export_yaml(full, include_meta, mask)
     }
     let bytes = std.bytes.of_str(content)
-    std.sys.Fs.write_atomic(output.clone(), bytes) catch { _ => err_runtime<()>("failed to write output: ${output}")? }
+    vault.sqlite.write_private_file(output.clone(), bytes) catch { _ => err_runtime<()>("failed to write output: ${output}")? }
     let color = color_enabled(globals)
     print_out(vault.ui.render_export_note(full.len(), output.clone(), mask, color))
     print_out("\n")

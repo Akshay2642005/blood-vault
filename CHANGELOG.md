@@ -6,6 +6,7 @@ All notable changes to Vault are documented here. Releases are tagged, built in 
 
 ### Security
 
+- Hardened file modes to explicit `0600` for the database, sidecars, backups, pre-restore files, and exports, with symlink rejection. Added real filesystem mode tests.
 - Disabled macOS Keychain session caching and the Touch ID helper under ADR-0004. Vault no longer reads or writes `vault.master` or `vault.session`, passes keys in argv, uses `-A`, or compiles and runs Swift helpers from `~/.cache/vault`. `vault lock --forget` removes legacy Keychain items without reading them.
 
 ### Added

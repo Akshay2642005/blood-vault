@@ -112,7 +112,7 @@ Existing Go era vault databases open without migration. The schema version 1 lay
 - Master passwords are never stored, and prompts do not echo input.
 - Secret values are masked by default and appear only with `--show` or in the `vault run` child environment.
 - Errors and verbose output never include secret values.
-- Backup, restore, and export write regular files. Backup files preserve permissions where supported.
+- Backup, pre-restore, export, primary database, and sidecar files are written with mode `0600`; symlink destinations are rejected.
 - Blood crypto libraries are pre alpha and unaudited. Treat this repository as a local development tool, not a production security boundary.
 
 ## Lock, unlock, and agents

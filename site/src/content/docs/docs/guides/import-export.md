@@ -170,6 +170,6 @@ vault import myapp/staging dev.json --format json --skip-errors
 
 - Unmasked exports are plaintext. Keep them off shared directories and delete them after use.
 - `--mask` replaces values with the fixed mask `********`, matching Go Vault's export shape.
-- Export writes atomically; files are intended to be mode `0600` where the operating system supports it.
+- Export writes atomically with mode `0600` and rejects symlink destinations.
 - Only `vault get --show` and `vault run` reveal stored secret values in normal operation. Export reveals them only because you explicitly asked for a plaintext file without `--mask`.
 - An import of an unmasked export stores the plaintext values encrypted in SQLite.
