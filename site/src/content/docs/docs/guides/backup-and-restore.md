@@ -58,7 +58,7 @@ Restore requires `--force`. Without it, Vault refuses with `vault: restore requi
 
 It prints `✓ Restored vault from <path>`.
 
-The restore command does not ask for a password. The next command that opens the restored database prompts for the master password that belonged to that backup. Cached Keychain keys for the primary path are validated against the restored vault's auth hash, so keys from the previous vault are rejected and fall through to the password prompt.
+The restore command does not ask for a password. The next command that opens the restored database prompts for the master password that belonged to that backup.
 
 :::caution
 Restore replaces the configured primary database with the backup file. Stop other Vault commands while restoring, and keep the `.pre-restore` copy until you have confirmed the restored vault unlocks and contains the expected projects.

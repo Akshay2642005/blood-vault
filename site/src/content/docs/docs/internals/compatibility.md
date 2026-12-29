@@ -64,7 +64,7 @@ The Blood implementation fixes issues found in the Go CLI:
 - `backup` checkpoints the WAL before reading, so recent committed writes are included in the snapshot.
 - `restore` requires `--force`, validates the backup is a Vault SQLite file, and saves the previous primary to `<primary>.pre-restore`.
 - Import without `--overwrite` skips existing keys and reports them.
-- `init`, `unlock`, `lock`, and `register` add optional macOS Keychain and Touch ID session caching.
+- `init`, `unlock`, `lock`, and `register` are present, but macOS Keychain session caching and Touch ID are disabled. `lock` and `lock --forget` remove legacy Keychain items.
 
 Removed in Blood: Postgres storage, sync commands and engine, sync tombstones for deletes, sync runs, storage role validation, Cobra, Viper, and CGO.
 

@@ -9,12 +9,12 @@ This page lists environment variables Vault reads, installer variables, output b
 
 | Variable | Used by | Effect |
 |---|---|---|
-| `HOME` | Config, paths | Default config path, tilde expansion, migrations fallback, Touch ID cache location. Falls back to `USERPROFILE` for home lookup when unset. |
+| `HOME` | Config, paths | Default config path, tilde expansion, migrations fallback. Falls back to `USERPROFILE` for home lookup when unset. |
 | `USER`, `USERNAME` | Actor metadata | Recorded as `created_by`, `updated_by`, and `owner` for writes. Falls back to `local` when both are unset. Imports use `import`. |
 | `NO_COLOR` | Terminal UI | When present, disables automatic color output. Explicit `--color always` still turns color on unless `--no-color` is passed. |
 | `VAULT_MIGRATIONS_DIR` | Startup | Overrides the migrations directory. Highest priority in migration lookup. |
-| `VAULT_NO_KEYCHAIN` | Auth / Keychain | Any non-empty value other than `0` disables all macOS Keychain reads and writes. Commands fall back to the password prompt; `vault register` fails. |
-| `VAULT_NO_TOUCH_ID` | Auth / Keychain | Any non-empty value other than `0` skips the Touch ID prompt and uses the password flow. |
+| `VAULT_NO_KEYCHAIN` | Auth / Keychain | Any non-empty value other than `0` skips legacy Keychain cleanup. Commands already prompt for the master password on a terminal. |
+| `VAULT_NO_TOUCH_ID` | Auth / Keychain | Accepted for compatibility; has no effect because Touch ID is disabled. |
 
 Vault reads `USER` or `USERNAME` only for actor metadata; it never reads passwords from environment variables or standard input.
 
@@ -56,7 +56,7 @@ Every user-controlled field rendered to the terminal is sanitized: ESC becomes `
 - Master passwords and new secret values are read through the terminal with echo disabled.
 - If a vault is locked and standard input is not a terminal, Vault fails with `vault: vault is locked; run \`vault unlock\`` and exit `1` instead of reading a password from a pipe.
 - Initialize prompts twice and requires: at least 8 characters, an uppercase letter, a lowercase letter, a digit, and a special character.
-- Unlock with Touch ID falls back to the password prompt when biometrics are unavailable or fail.
+- Touch ID is disabled; commands prompt for the master password on a terminal.
 - No prompt or error ever echoes or prints a password, derived key, or secret value.
 
 ## Exit codes

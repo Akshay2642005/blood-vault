@@ -31,4 +31,4 @@ If a file has a schema version newer than 1, Blood stops with an upgrade error i
 
 ## Keychain unlock
 
-The Blood version adds optional macOS Keychain caching for the vault key. Run `vault unlock` once to cache a session key. Touch ID is used when available and a cached master key exists; the master password remains the fallback. Run `vault lock` to clear the session key or `vault lock --forget` to clear the cached master key too. The database format and master password do not change.
+The Blood version does not use macOS Keychain caching. Session caching and the Touch ID helper are disabled under ADR-0004. Commands prompt for the master password on a terminal. Run `vault lock --forget` once to remove legacy `vault.master` and `vault.session` Keychain items left by older builds. The database format and master password do not change.

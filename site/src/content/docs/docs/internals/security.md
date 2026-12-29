@@ -1,6 +1,6 @@
 ---
 title: "Security model"
-description: "Understand what Vault protects: AES-256-GCM encryption at rest, Argon2id keys, masked output, sanitized terminal text, Keychain sessions, and its limits."
+description: "Understand what Vault protects: AES-256-GCM encryption at rest, Argon2id keys, masked output, sanitized terminal text, disabled Keychain caching, and its limits."
 ---
 
 Vault is a local developer secrets manager. It protects secrets at rest in one SQLite file and reduces accidental disclosure in terminal output. It is **not** a production security boundary, and its crypto libraries are not audited.
@@ -22,7 +22,7 @@ Vault 0.1.0 is pre-alpha. Blood and its official crypto and SQLite libraries are
 
 ## What Vault does not protect
 
-- **Compromised same-user processes:** while unlocked, the session key is cached in the macOS login Keychain with allow-any-application access. Any process running as your OS user, including coding agents, can run Vault commands without the password until you lock. `vault run` also exposes secrets in the child process environment.
+- **Compromised same-user processes:** Vault does not cache a session key. Any process that can run Vault in a terminal you control can prompt for the password, and `vault run` exposes secrets in the child process environment.
 - **Memory inspection or malware:** Vault does not defend against a compromised OS, debugger, keylogger, or malicious process running as your user.
 - **Weak master passwords:** offline guessing against the SQLite file depends on password strength. Argon2id slows guesses, but there is no recovery key or rate limiting on a copied database.
 - **Lost passwords:** Vault has no recovery mechanism. Without the master password, encrypted values and backups cannot be recovered.
@@ -42,7 +42,7 @@ Vault 0.1.0 is pre-alpha. Blood and its official crypto and SQLite libraries are
 | Checksum | Base64 SHA-256 of the plaintext value, kept for metadata comparison and history |
 | IDs | 16 random bytes rendered as hex |
 | Generated tokens | Random bytes encoded with standard padded base64 |
-| Encoding | Standard base64 for keys, envelopes, checksums, and Keychain items |
+| Encoding | Standard base64 for keys, envelopes, and checksums |
 
 Master password rules at initialization: at least 8 characters with an uppercase letter, a lowercase letter, a digit, and a special character. Passwords are confirmed on `init`.
 
@@ -86,16 +86,14 @@ Errors print `vault: <message>` to standard error. No error, verbose, or debug l
 
 ## Keychain and session caching
 
-Keychain caching is a convenience feature layered over the master password:
+Session caching is disabled under ADR-0004:
 
-- `vault.master` stores the base64 derived key; `vault.session` stores the base64 session key; both are generic password items in the macOS login Keychain keyed by the expanded primary vault path.
-- Items use `/usr/bin/security` with allow-any-application access so child processes and agents under the same user can read the session key while unlocked.
-- Cached keys are validated against the vault auth hash on every unlock; stale keys fall back to the password prompt.
-- Touch ID uses a compiled Swift helper with `LocalAuthentication`, cached under `~/.cache/vault/`, and falls back to the password when biometrics are unavailable or fail.
-- `vault lock` clears the session key. `vault lock --forget` clears the master key too. There is no automatic timeout; lock manually or disable caching with `VAULT_NO_KEYCHAIN=1`.
-- `VAULT_NO_KEYCHAIN=1` and `VAULT_NO_TOUCH_ID=1` disable these paths for tests and automation.
-
-Because an unlocked session lets any process under your OS user run Vault commands without the password, treat "unlocked" as trusted-user access, not per-command authentication.
+- Vault never reads or writes `vault.master` or `vault.session` Keychain items.
+- Legacy items are deleted by `vault lock` and `vault lock --forget` with `delete-generic-password` without reading them or passing a secret in argv.
+- No key material is passed in command arguments.
+- Touch ID is disabled. Vault does not compile or execute a helper from `~/.cache/vault`.
+- Every command that needs the vault key prompts for the master password on a terminal and keeps the key in process memory for that command only.
+- `VAULT_NO_KEYCHAIN=1` skips legacy Keychain cleanup. `VAULT_NO_TOUCH_ID=1` is accepted for compatibility and has no effect.
 
 ## `vault run` environment exposure
 

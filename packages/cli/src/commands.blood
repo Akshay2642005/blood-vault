@@ -17,9 +17,8 @@ priv fn handle_init(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     print_out(vault.ui.render_success("Vault initialized successfully", color_enabled(globals)))
     print_out("\n")
     if session.key.len() == 0u64 { err_runtime<()>("failed to initialize vault")? }
-    let (_, primary_path) = vault.config.effective_primary(config.clone())
-    let _ = vault.keychain.cache_master_key(primary_path.clone(), session.key.clone())
-    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
+    let _ = config
+    let _ = session
     0u8
 }
 
@@ -644,51 +643,11 @@ priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Con
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
         err_usage<()>("usage: vault unlock")?
     }
-    let (_, primary_path) = vault.config.effective_primary(config.clone())
-    let cached = vault.keychain.load_session_key(primary_path.clone())
-    if cached is .Some(raw_key) {
-        let empty_key: Vec<u8> = []
-        let valid = true
-        let existing = vault.store.unlock_with_key(raw_key) catch {
-            _ => {
-                valid = false
-                vault.store.Session { key: empty_key.clone() }
-            },
-        }
-        if valid {
-            print_out(vault.ui.render_success("Vault is already unlocked", color_enabled(globals)))
-            print_out("\n")
-            return 0u8
-        }
-    }
-    let master = vault.keychain.load_master_key(primary_path.clone())
-    if master is .Some(raw_master) {
-        if !vault.keychain.touch_id_disabled() {
-            let touched = vault.keychain.touch_id_authenticate()
-            if touched {
-                let empty_key: Vec<u8> = []
-                let valid = true
-                let session = vault.store.unlock_with_key(raw_master) catch {
-                    _ => {
-                        valid = false
-                        vault.store.Session { key: empty_key.clone() }
-                    },
-                }
-                if valid {
-                    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
-                    print_out(vault.ui.render_success("Vault unlocked", color_enabled(globals)))
-                    print_out("\n")
-                    return 0u8
-                }
-            }
-        }
-    }
     let session = unlock_prompt(config.clone())?
     if session.key.len() == 0u64 {
         err_runtime<()>("failed to unlock vault")?
     }
-    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
-    print_out(vault.ui.render_success("Vault unlocked", color_enabled(globals)))
+    print_out(vault.ui.render_success("Password verified; session caching is disabled", color_enabled(globals)))
     print_out("\n")
     0u8
 }
@@ -713,25 +672,9 @@ priv fn handle_register(rest: Vec<str>, globals: Globals, config: vault.config.C
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault register")? }
-    let initialized = vault.store.is_initialized() catch { _ => err_runtime<bool>("failed to inspect vault")? }
-    if !initialized { err_runtime<()>("vault is not initialized; run `vault init`")? }
-    if vault.keychain.keychain_disabled() { err_runtime<()>("keychain is disabled; cannot register this vault")? }
-    let password = vault.auth.ask_password("Enter master password: ") catch {
-        _ => err_runtime<str>("failed to read password")?,
-    }
-    let session = vault.store.unlock(password) catch {
-        vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
-        _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
-    }
-    let (_, primary_path) = vault.config.effective_primary(config.clone())
-    if !vault.keychain.cache_master_key(primary_path.clone(), session.key.clone()) {
-        err_runtime<()>("failed to register vault in keychain")?
-    }
-    if !vault.keychain.cache_session_key(primary_path.clone(), session.key.clone()) {
-        err_runtime<()>("failed to cache session in keychain")?
-    }
-    print_out(vault.ui.render_success("Vault registered on this machine", color_enabled(globals)))
-    print_out("\n")
+    let _ = globals
+    let _ = config
+    err_runtime<()>("session caching is disabled; run commands in a terminal to enter the master password")?
     0u8
 }
 

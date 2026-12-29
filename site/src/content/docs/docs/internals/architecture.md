@@ -18,7 +18,7 @@ packages/
   domain/   vault.domain   models, enums, validators, aliases
   crypto/   vault.crypto   Argon2id, AES GCM, SHA-256, base64, random tokens
   config/   vault.config   YAML config loading and path expansion
-  auth/     vault.auth     password rules, no-echo prompt, Keychain, Touch ID
+  auth/     vault.auth     password rules, no-echo prompt, disabled Keychain cache
   store/    vault.store    schema migrations, SQL repository, secrets, search, versions
   sqlite/   vault.sqlite   backup, restore, SQLite and vault file validation
   ui/       vault.ui       pure terminal renderer, palette, sanitizer, help text
@@ -33,7 +33,7 @@ packages/
 | `vault.domain` | Pure models, validators, environment aliases, default environments                                            | none                                                                           |
 | `vault.crypto` | Argon2id key derivation, AES-256-GCM sealing, SHA-256 checksums, auth hashes, random hex and base64 tokens    | `.Random`                                                                      |
 | `vault.config` | YAML parsing, defaults, legacy flat keys, tilde expansion, local-only validation                              | `.Fs`, `.Env`                                                                  |
-| `vault.auth`   | Password policy, `PasswordPrompt` service with live no-echo prompt, Keychain and Touch ID helpers             | `.Stdio`, `.Tty`, `.Process`, `.Env`, `.Fs`                                    |
+| `vault.auth`   | Password policy, `PasswordPrompt` service with live no-echo prompt, disabled Keychain and Touch ID paths         | `.Stdio`, `.Tty`, `.Process`, `.Env`, `.Fs`                                    |
 | `vault.store`  | Migrations, project/environment/secret/version SQL operations, FTS search, JSON helpers                       | `.Clock`, `.Random`, `.Fs`                                                     |
 | `vault.sqlite` | SQLite header and vault detection, WAL checkpoint, backup, restore and pre-restore copy                       | `.Clock`, `.Random`, `.Fs`, `.Stdio`                                           |
 | `vault.ui`     | Pure renderer: help, errors, success lines, secret views, lists, dashboard, diff, dry run, palette, sanitizer | none                                                                           |
@@ -84,11 +84,10 @@ Go-era rows may store JSON `description`, `config`, `tags`, and `metadata` as BL
 
 `unlock_prompt` in `vault.cli`:
 
-1. Loads the cached session key for the expanded primary path from the macOS Keychain.
 2. Validates it with `vault.store.unlock_with_key` against `vault_metadata.auth_hash`.
-3. On failure, requires a terminal for the no-echo password prompt, calls `vault.store.unlock`, and caches master and session keys best effort.
+3. On failure, requires a terminal for the no-echo password prompt and calls `vault.store.unlock`. No keys are cached.
 
-`vault unlock` adds Touch ID using a cached master key before falling back to the password flow. `vault lock` clears the session key; `--forget` clears the master key too.
+`vault unlock` verifies the master password for that run only. `vault lock` and `vault lock --forget` delete legacy Keychain items.
 
 ### Secret writes
 
@@ -135,7 +134,7 @@ Command handlers pass view data to these renderers and print once.
 
 ## Keychain and Touch ID module
 
-`packages/auth/src/keychain.blood` uses `/usr/bin/security` for generic password items (`vault.master`, `vault.session`, account = primary vault path) and `/usr/bin/swiftc` to compile a small LocalAuthentication helper under `~/.cache/vault/`. Both are disabled through environment flags for tests and automation.
+`packages/auth/src/keychain.blood` keeps Keychain caching and Touch ID disabled under ADR-0004. The only `/usr/bin/security` call deletes legacy items; Vault never reads or writes key material, never passes a secret in argv, and never compiles or runs a helper from `~/.cache/vault`.
 
 ## Design constraints
 

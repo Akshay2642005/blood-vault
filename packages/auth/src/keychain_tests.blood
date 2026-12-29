@@ -1,0 +1,14 @@
+test "keychain caching stays off and stores no key material" {
+    let secret: Vec<u8> = [1u8, 2u8, 3u8, 4u8]
+    std.test.assert_eq("master cache refused", vault.keychain.cache_master_key("/tmp/vault.db".clone(), secret.clone()), false)
+    std.test.assert_eq("session cache refused", vault.keychain.cache_session_key("/tmp/vault.db".clone(), secret.clone()), false)
+    let master = vault.keychain.load_master_key("/tmp/vault.db".clone())
+    std.test.assert_eq("master load empty", master is .None, true)
+    let session = vault.keychain.load_session_key("/tmp/vault.db".clone())
+    std.test.assert_eq("session load empty", session is .None, true)
+}
+
+test "touch id helper is disabled" {
+    std.test.assert_eq("touch id refused", vault.keychain.touch_id_authenticate(), false)
+    std.test.assert_eq("touch id disabled", vault.keychain.touch_id_disabled(), true)
+}

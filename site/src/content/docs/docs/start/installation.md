@@ -134,13 +134,7 @@ VAULT_MIGRATIONS_DIR=/path/to/vault/migrations ./vault list
 
 ## After installing over an existing vault
 
-Vault reads an existing vault file automatically from the configured path. On macOS, register the vault with the login Keychain so unlock can cache a session key:
-
-```sh
-vault register
-vault unlock
-vault lock
-```
+Vault reads an existing vault file automatically from the configured path. Run commands in a terminal and enter the master password when prompted. `vault lock --forget` removes legacy Keychain items from older versions.
 
 If you use a custom configuration file, pass `--config <file>` to each command.
 

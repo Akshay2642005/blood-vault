@@ -39,9 +39,9 @@ Short options supported by the parser are `-o` (`--output`), `-p` (`--project`),
 | Command | Aliases | Purpose |
 |---|---|---|
 | `init` | — | Initialize a new vault |
-| `unlock` | — | Unlock with Touch ID or password and cache the session |
-| `lock` | — | Lock and clear cached session or forget master key |
-| `register` | — | Register this vault in the macOS Keychain |
+| `unlock` | — | Verify the master password for this run only |
+| `lock` | — | Clear legacy Keychain items |
+| `register` | — | Disabled; session caching is off |
 | `set` | — | Create or update a secret |
 | `get` | — | Read a secret, masked by default |
 | `list` | `ls` | List projects, environments, or secrets |
@@ -90,8 +90,7 @@ Creates a new schema version 1 vault at the configured primary path.
 vault unlock
 ```
 
-- If the cached session key is valid, prints `Vault is already unlocked` and exits `0`.
-- Else, with a cached master key and Touch ID available, asks for Touch ID, validates the master key, caches a session key, and prints `Vault unlocked`.
+- Prompts for the master password on a terminal, validates it, and prints `Password verified; session caching is disabled`.
 - Otherwise prompts for the master password with echo disabled, caches both keys, and prints `Vault unlocked`.
 - Takes no operands or options.
 
@@ -103,7 +102,7 @@ See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain).
 vault lock [--forget]
 ```
 
-- Clears the cached session key from the macOS Keychain.
+- Deletes any legacy session item from the macOS Keychain without reading it.
 - `--forget` also clears the cached master key.
 - Does not require or modify the vault database.
 - Prints `Vault locked`.
@@ -115,11 +114,11 @@ vault lock [--forget]
 vault register
 ```
 
-Registers an existing vault with the macOS login Keychain.
+Disabled because Keychain session caching is off.
 
 - Fails if the vault is not initialized.
 - Fails with `keychain is disabled; cannot register this vault` when `VAULT_NO_KEYCHAIN` is enabled.
-- Prompts for the master password, unlocks, and requires both master and session Keychain writes to succeed.
+- Returns `session caching is disabled; run commands in a terminal to enter the master password`.
 - Prints `Vault registered on this machine`.
 
 ## set

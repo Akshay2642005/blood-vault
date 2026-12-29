@@ -11,8 +11,8 @@ pub fn keychain_disabled() -> bool needs { std.sys.Env } {
     env_enabled("VAULT_NO_KEYCHAIN")
 }
 
-pub fn touch_id_disabled() -> bool needs { std.sys.Env } {
-    env_enabled("VAULT_NO_TOUCH_ID")
+pub fn touch_id_disabled() -> bool {
+    true
 }
 
 pub fn master_service() -> str {
@@ -34,53 +34,6 @@ priv fn run_security(args: Vec<str>) -> Option<std.sys.Output> needs { std.sys.P
     .Some(out)
 }
 
-pub fn keychain_get(service: str, account: str) -> Option<str> needs { std.sys.Process } {
-    let args: Vec<str> = [
-        "find-generic-password".clone(),
-        "-a".clone(),
-        account.clone(),
-        "-s".clone(),
-        service.clone(),
-        "-w".clone(),
-    ]
-    let result = run_security(args)
-    if result is .Some(out) {
-        let ok = match out.status {
-            .Code { code } => code == 0u8,
-            _ => false,
-        }
-        if ok {
-            let value = std.text.trim(out.stdout.clone())
-            if value.len() > 0u64 {
-                return .Some(value)
-            }
-        }
-    }
-    .None
-}
-
-pub fn keychain_set(service: str, account: str, secret: str) -> bool needs { std.sys.Process } {
-    let args: Vec<str> = [
-        "add-generic-password".clone(),
-        "-U".clone(),
-        "-A".clone(),
-        "-a".clone(),
-        account.clone(),
-        "-s".clone(),
-        service.clone(),
-        "-w".clone(),
-        secret.clone(),
-    ]
-    let result = run_security(args)
-    if result is .Some(out) {
-        return match out.status {
-            .Code { code } => code == 0u8,
-            _ => false,
-        }
-    }
-    false
-}
-
 pub fn keychain_delete(service: str, account: str) -> bool needs { std.sys.Process } {
     let args: Vec<str> = [
         "delete-generic-password".clone(),
@@ -99,42 +52,30 @@ pub fn keychain_delete(service: str, account: str) -> bool needs { std.sys.Proce
     false
 }
 
-pub fn cache_master_key(primary_path: str, key: Vec<u8>) -> bool needs { std.sys.Process, std.sys.Env } {
-    if keychain_disabled() { return false }
-    let encoded = std.enc.base64_str(key, .Standard)
-    keychain_set(master_service(), account_for(primary_path), encoded)
+// Keychain caching is disabled by default under ADR-0004. These entry points keep
+// the old API so callers compile, but they never read or write key material.
+pub fn cache_master_key(primary_path: str, key: Vec<u8>) -> bool {
+    let _ = primary_path.len() + key.len()
+    false
 }
 
-pub fn load_master_key(primary_path: str) -> Option<Vec<u8>> needs { std.sys.Process, std.sys.Env } {
-    if keychain_disabled() { return .None }
-    let raw = keychain_get(master_service(), account_for(primary_path))
-    if raw is .Some(encoded) {
-        let decoded = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
-            _ => return .None,
-        }
-        return .Some(decoded)
-    }
+pub fn load_master_key(primary_path: str) -> Option<Vec<u8>> {
+    let _ = primary_path.len()
     .None
 }
 
-pub fn cache_session_key(primary_path: str, key: Vec<u8>) -> bool needs { std.sys.Process, std.sys.Env } {
-    if keychain_disabled() { return false }
-    let encoded = std.enc.base64_str(key, .Standard)
-    keychain_set(session_service(), account_for(primary_path), encoded)
+pub fn cache_session_key(primary_path: str, key: Vec<u8>) -> bool {
+    let _ = primary_path.len() + key.len()
+    false
 }
 
-pub fn load_session_key(primary_path: str) -> Option<Vec<u8>> needs { std.sys.Process, std.sys.Env } {
-    if keychain_disabled() { return .None }
-    let raw = keychain_get(session_service(), account_for(primary_path))
-    if raw is .Some(encoded) {
-        let decoded = std.enc.base64_decode_vec(std.bytes.of_str(encoded), .Standard) catch {
-            _ => return .None,
-        }
-        return .Some(decoded)
-    }
+pub fn load_session_key(primary_path: str) -> Option<Vec<u8>> {
+    let _ = primary_path.len()
     .None
 }
 
+// Legacy cleanup only. These delete old Keychain items without reading them and
+// never pass a secret in argv.
 pub fn clear_session_key(primary_path: str) -> bool needs { std.sys.Process, std.sys.Env } {
     if keychain_disabled() { return false }
     keychain_delete(session_service(), account_for(primary_path))
@@ -145,71 +86,7 @@ pub fn forget_master_key(primary_path: str) -> bool needs { std.sys.Process, std
     keychain_delete(master_service(), account_for(primary_path))
 }
 
-pub fn touch_id_authenticate() -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
-    if touch_id_disabled() { return false }
-    let home = match std.sys.Env.var("HOME") {
-        .Some(value) => value,
-        .None => return false,
-    }
-    let cache_dir = "${home}/.cache/vault"
-    let bin_dir = "${cache_dir}/bin"
-    let src = "${cache_dir}/touch-id.swift"
-    let bin = "${bin_dir}/vault"
-    let _ = std.sys.Fs.make_dir_all(cache_dir.clone()) catch { _ => return false }
-    let _ = std.sys.Fs.make_dir_all(bin_dir.clone()) catch { _ => return false }
-    let script = r#"import LocalAuthentication
-import Foundation
-import Darwin
-
-let ctx = LAContext()
-var err: NSError?
-if !ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) {
-    print("no")
-    exit(2)
-}
-
-ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Vault") { success, _ in
-    if success {
-        print("yes")
-        exit(0)
-    }
-    print("no")
-    exit(1)
-}
-
-RunLoop.main.run(until: Date().addingTimeInterval(60))
-print("no")
-exit(3)
-"#.clone()
-    let source_exists = std.sys.Fs.exists(src.clone()) catch { _ => false }
-    let binary_exists = std.sys.Fs.exists(bin.clone()) catch { _ => false }
-    let rebuild = true
-    if source_exists && binary_exists {
-        let previous = std.sys.Fs.read_text(src.clone()) catch { _ => "".clone() }
-        if previous == script {
-            rebuild = false
-        }
-    }
-    if rebuild {
-        let _ = std.sys.Fs.write(src.clone(), std.bytes.of_str(script.clone())) catch { _ => return false }
-        let compile_cmd = std.sys.command("/usr/bin/swiftc")
-        compile_cmd.args = ["-O".clone(), "-o".clone(), bin.clone(), src.clone()]
-        let compiled = std.sys.Process.run_status(compile_cmd) catch { _ => return false }
-        let built = match compiled.status {
-            .Code { code } => code == 0u8,
-            _ => false,
-        }
-        if !built { return false }
-    }
-    let run_cmd = std.sys.command(bin.clone())
-    run_cmd.args = []
-    let result = std.sys.Process.run_status(run_cmd) catch { _ => return false }
-    let exited = match result.status {
-        .Code { code } => code == 0u8,
-        _ => false,
-    }
-    if exited && result.stdout.contains("yes") {
-        return true
-    }
+// The Touch ID helper is disabled. No source is compiled or executed from a user writable cache.
+pub fn touch_id_authenticate() -> bool {
     false
 }

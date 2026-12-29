@@ -5,9 +5,9 @@ pub fn render_help() -> str {
 
 Commands:
   init                              Initialize a new vault
-  unlock                            Unlock with Touch ID or password and cache the session
-  lock [--forget]                   Lock and clear cached session or forget master key
-  register                          Register this vault on this machine
+  unlock                            Verify the master password for this run only
+  lock [--forget]                   Clear legacy Keychain items (and master item with --forget)
+  register                          Disabled; session caching is off
   set <project>/<env>/<key> [value] Set a secret
   get <project>/<env>/<key>         Show a secret (masked by default)
   list [project[/env]]              List projects, environments, or secrets

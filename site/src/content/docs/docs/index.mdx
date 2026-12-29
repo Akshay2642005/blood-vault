@@ -20,7 +20,7 @@ Vault 0.1.0 is pre-alpha. The Blood toolchain and its official crypto and SQLite
 - Imports and exports plaintext env, JSON, and YAML files, with masking warnings and atomic writes.
 - Searches secret metadata through SQLite FTS5 without decrypting values.
 - Makes consistent local SQLite snapshots with `vault backup` and restores them with `vault restore`.
-- Caches unlock keys in the macOS login Keychain with optional Touch ID.
+- Keeps keys in process memory only; Keychain caching and Touch ID are disabled.
 
 ## Core principles
 

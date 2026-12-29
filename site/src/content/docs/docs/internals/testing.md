@@ -1,9 +1,9 @@
 ---
 title: "Testing"
-description: "Run Vault's Blood checks, tests, lint, build, and smoke script; learn the 39-test suite, fixture strategy, and how to test Keychain and Touch ID safely."
+description: "Run Vault's Blood checks, tests, lint, build, and smoke script; learn the test suite, fixture strategy, and disabled Keychain paths."
 ---
 
-Vault has 39 tests across 9 workspace packages, plus a pseudo-terminal smoke script. Tests replace live services with deterministic layers so they never touch a real home directory, login Keychain, biometric prompt, or network.
+Vault has a Blood test suite across 9 workspace packages, plus a pseudo-terminal smoke script. Tests replace live services with deterministic layers so they never touch a real home directory, login Keychain, biometric prompt, or network.
 
 ## Workspace commands
 
@@ -131,16 +131,16 @@ The smoke script is the release gate used by CI alongside `blood check`, `blood 
 - Fixture tests use only dummy secrets and the dummy fixture password.
 - Repository secret scanning is configured through `.gitleaks.toml`; do not commit real vaults, backups, exports, or credentials.
 
-## Testing Keychain and Touch ID manually
+## Keychain and Touch ID checks
 
-Always disable Keychain and Touch ID for automated tests:
+Tests set these flags so no legacy cleanup runs:
 
 ```sh
 export VAULT_NO_KEYCHAIN=1
 export VAULT_NO_TOUCH_ID=1
 ```
 
-For manual checks of caching without touching your real Keychain, point a temporary config at a temporary database, run `init`, `unlock`, and `lock --forget`, then remove the temporary files. `init` caches keys for that exact path only, and `lock --forget` removes both Keychain items. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) for the full walkthrough.
+Keychain caching and Touch ID are disabled. Point a temporary config at a temporary database to check that commands prompt for the password and never write Keychain items. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) for details.
 
 ## CI and releases
 

@@ -41,6 +41,6 @@ Fixture tests copy the database to `/tmp`, apply migrations, unlock, read, updat
 
 ## Keychain tests
 
-Set `VAULT_NO_KEYCHAIN=1` to exercise the password flow without writing to the macOS Keychain. Set `VAULT_NO_TOUCH_ID=1` to skip Touch ID and use the password fallback during manual unlock checks. `scripts/smoke.sh` sets `VAULT_NO_KEYCHAIN=1` for its temporary vault.
+Set `VAULT_NO_KEYCHAIN=1` to skip legacy Keychain cleanup during tests. Session caching and Touch ID are disabled, so `VAULT_NO_TOUCH_ID=1` has no effect. `scripts/smoke.sh` sets `VAULT_NO_KEYCHAIN=1` for its temporary vault.
 
-For manual local checks without touching the real Keychain, point the config at a temporary vault path. `init` caches keys for that path only. Run `vault lock --forget` at the end to remove both Keychain items.
+For manual local checks, point the config at a temporary vault path. No command writes to the Keychain. Run `vault lock --forget` at the end to remove legacy items for that path.

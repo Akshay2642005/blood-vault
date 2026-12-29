@@ -28,13 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh
 
 Choose a release with `VAULT_VERSION=0.1.0` or `--version 0.1.0`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
 
-After installing on a machine with an existing vault file, register the vault with the local Keychain:
-
-```sh
-vault register
-vault unlock
-vault lock
-```
+Vault 0.1.x does not store keys in the macOS Keychain. After installing, run commands in a terminal and enter the master password when prompted. `vault unlock` verifies the password for that run only. `vault lock --forget` removes legacy Keychain items left by older versions.
 
 ## Build and test
 
@@ -123,7 +117,7 @@ Existing Go era vault databases open without migration. The schema version 1 lay
 
 ## Lock, unlock, and agents
 
-Vault caches the derived key and a session key in the macOS login Keychain so commands do not ask for the master password every time.
+Vault does not cache the derived key or a session key in the macOS Keychain. Session caching is disabled by default under ADR-0004. Every command that needs the vault key prompts for the master password on a terminal, and the key stays in process memory for that command only.
 
 ```sh
 ./vault unlock
@@ -131,11 +125,11 @@ Vault caches the derived key and a session key in the macOS login Keychain so co
 ./vault lock --forget
 ```
 
-`vault unlock` asks for Touch ID when biometrics are available and a cached master key exists. If Touch ID is unavailable or fails, it falls back to the master password. After a successful unlock, any process under the same OS user, including coding agents, can run vault commands without a password prompt until the session is locked.
+`vault unlock` verifies the master password on a terminal but does not persist a session. `vault register` is disabled and returns an error. `vault lock` and `vault lock --forget` clear legacy Keychain items from older versions without reading them.
 
-`vault lock` removes the cached session key. The next command must run `vault unlock` or enter the master password interactively. `vault lock --forget` also removes the cached master key. `init` caches both keys after creating a vault. A password unlock also caches both keys for later commands.
+The Touch ID helper is disabled. Vault does not compile or execute Swift code from `~/.cache/vault`, and Touch ID is not a security boundary.
 
 Environment flags for tests and automation:
 
-- `VAULT_NO_KEYCHAIN=1` disables all Keychain reads and writes.
-- `VAULT_NO_TOUCH_ID=1` skips the Touch ID prompt and uses the password flow.
+- `VAULT_NO_KEYCHAIN=1` disables legacy Keychain cleanup.
+- `VAULT_NO_TOUCH_ID=1` is accepted for compatibility and has no effect because Touch ID is disabled.

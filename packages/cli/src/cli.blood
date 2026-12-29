@@ -447,22 +447,9 @@ priv fn run_dispatch(
 priv fn unlock_prompt(config: vault.config.Config) -> vault.store.Session needs {
     sql.Db, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
-    let (_, primary_path) = vault.config.effective_primary(config.clone())
-    let cached = vault.keychain.load_session_key(primary_path.clone())
-    if cached is .Some(raw_key) {
-        let restored_ok = true
-        let restored = vault.store.unlock_with_key(raw_key) catch {
-            _ => {
-                restored_ok = false
-                vault.store.Session { key: [] }
-            },
-        }
-        if restored_ok {
-            return restored
-        }
-    }
+    let _ = config
     if !std.sys.Stdio.is_tty(0i32) {
-        err_runtime<vault.store.Session>("vault is locked; run `vault unlock`")?
+        err_runtime<vault.store.Session>("vault is locked; run in a terminal to enter the master password")?
     }
     let password = vault.auth.ask_password("Enter master password: ") catch {
         _ => err_runtime<str>("failed to read password")?,
@@ -471,8 +458,6 @@ priv fn unlock_prompt(config: vault.config.Config) -> vault.store.Session needs 
         vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
         _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
     }
-    let _ = vault.keychain.cache_master_key(primary_path.clone(), session.key.clone())
-    let _ = vault.keychain.cache_session_key(primary_path.clone(), session.key.clone())
     session
 }
 
