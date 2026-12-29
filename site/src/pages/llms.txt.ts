@@ -42,7 +42,7 @@ If you already have a vault file on this machine:
 
     vault init
     vault project create myapp
-    vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+    vault set myapp/development/API_KEY --type api_key --tags backend,api
     vault get myapp/development/API_KEY
     vault get myapp/development/API_KEY --show
     vault list myapp/development
@@ -56,10 +56,10 @@ Environment aliases normalize \`dev\` to \`development\`, \`stage\` to \`staging
 ## Commands
 
 - \`init\` — initialize a new vault
-- \`register\` — register this vault on this machine (Keychain)
-- \`unlock\` — unlock with Touch ID or password and cache the session
-- \`lock [--forget]\` — lock and clear the session, or forget the cached master key
-- \`set <project>/<env>/<key> [value]\` — set a secret (\`--type\`, \`--tags\`, \`--expires-in\`, \`--rotate-after\`)
+- \`register\` — disabled; session caching is off
+- \`unlock\` — verify the master password for this run only
+- \`lock [--forget]\` — clear legacy Keychain items
+- \`set <project>/<env>/<key>\` — set a secret; the value is prompted (\`--type\`, \`--tags\`, \`--expires-in\`, \`--rotate-after\`)
 - \`get <project>/<env>/<key>\` — show a secret (masked; \`--show\`, \`--json\`)
 - \`list [project[/env]]\` — list projects, environments, or secrets
 - \`delete <project>/<env>/<key>\` — delete a secret
@@ -75,9 +75,9 @@ Environment aliases normalize \`dev\` to \`development\`, \`stage\` to \`staging
 - \`backup [-o <file|dir>]\` — consistent local SQLite backup
 - \`restore <file> --force\` — restore from backup
 - \`completion <shell>\` — bash, zsh, fish, powershell
-- \`help [command]\` — help
+- \`help\` — help
 
-Global flags: \`--config <file>\`, \`--color <auto|always|never>\`, \`--no-color\`, \`--verbose/-v\`, \`--help/-h\`, \`--version/-V\`.
+Global flags: \`--config <file>\`, \`--color <auto|always|never>\`, \`--no-color\`, \`--help/-h\`, \`--version/-V\`.
 
 Exit codes: 0 success/help/version/completion/empty list or search/dry run; 1 runtime, lookup, configuration or input failure; 2 usage error; \`vault run\` returns the child status or 128 plus signal number.
 

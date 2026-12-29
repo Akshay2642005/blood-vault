@@ -38,7 +38,7 @@ const terminalSetup = `${install}\nexport PATH="$HOME/.local/bin:$PATH"\nvault i
           no telemetry.
         </p>
         <p class="hero-sub">
-          Fast native binary. A readable Blood codebase. A terminal you already trust.
+          A native Blood binary. A readable codebase. A terminal you already trust.
         </p>
         <div class="hero-install">
           <div class="tabs setup-tabs" data-tab-group role="tablist" aria-label="Set up Vault with an agent or the terminal">
@@ -131,7 +131,7 @@ vault init</code>
                     <code>sk_live_example</code>
                   </div>
                   <p class="seal-detail">
-                    A value arrives as an argument, on stdin or through an import. It stays in
+                    A value arrives through a prompt or an import. It stays in
                     process memory only as long as this command runs.
                   </p>
                   <pre class="seal-notes"><span class="r">#</span> plaintext is never written to disk
@@ -208,7 +208,7 @@ master password ──▶ argon2id ──▶ vault key</pre>
                   </p>
                   <pre class="seal-notes">migrations/0001_schema.sql
 migrations/0002_search.sql
-<span class="r">#</span> no PostgreSQL, no sync tables, no network</pre>
+<span class="r">#</span> no PostgreSQL, no sync service, no network</pre>
                 </div>
               </div>
             </div>
@@ -273,14 +273,14 @@ migrations/0002_search.sql
                 <div class="term-line dim">Master password: ********</div>
                 <div class="term-line dim">Confirm password: ********</div>
                 <div class="term-line ok">Vault initialized successfully</div>
-                <div class="term-line dim">  keys cached in the macOS login Keychain</div>
+                <div class="term-line dim">  key stays in process memory for this command only</div>
               </div>
 
               <div data-film-scene hidden>
                 <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault project create myapp</span></div>
                 <div class="term-line ok">✓ Project created: myapp</div>
                 <div class="term-line blank">&nbsp;</div>
-                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api</span></div>
+                <div class="term-line"><span class="prompt">$</span> <span class="cmd">vault set myapp/development/API_KEY --type api_key --tags backend,api</span></div>
                 <div class="term-line ok">✓ Secret created: myapp/development/API_KEY</div>
               </div>
 
@@ -557,17 +557,17 @@ migrations/0002_search.sql
           <a class="card" href="/docs/start/quickstart">
             <span class="eyebrow">Start</span>
             <h3>Quick start</h3>
-            <p>Initialize a vault, register it on a machine, create a project, store and read your first secret.</p>
+            <p>Initialize a vault, create a project, store and read your first secret.</p>
           </a>
           <a class="card" href="/docs/reference/commands">
             <span class="eyebrow">Reference</span>
             <h3>Command reference</h3>
-            <p>All twenty commands, their options, aliases, output shapes, and exit codes — sourced from the CLI spec.</p>
+            <p>Every command, its options, aliases, output shapes, and exit codes, sourced from the CLI spec.</p>
           </a>
           <a class="card" href="/docs/guides/unlock-and-keychain">
             <span class="eyebrow">Guide</span>
             <h3>Unlock &amp; Keychain</h3>
-            <p>Touch ID, password fallback, session caching, <code>lock --forget</code>, and how coding agents use an unlocked vault.</p>
+            <p>Password prompts, disabled session caching, legacy Keychain cleanup with <code>lock --forget</code>, and terminal use.</p>
           </a>
           <a class="card" href="/docs/internals/architecture">
             <span class="eyebrow">Internals</span>

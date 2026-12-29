@@ -11,6 +11,7 @@ All notable changes to Vault are documented here. Releases are tagged, built in 
 
 ### Added
 
+- Added threat model v1, security checklist, compatibility policy, and a CI check for removed documentation claims.
 - **Stage 0 probe workspace.** A standalone `spikes/` Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The `g0-probes` CI job runs the probe harness on Ubuntu and macOS.
 - **Stage 0 evidence.** Six spike notes under `docs/spikes/`, a G0 index, a keychain safety test, and a draft keychain access control ADR record the observed verdicts, fallbacks, and open Linux checks.
 

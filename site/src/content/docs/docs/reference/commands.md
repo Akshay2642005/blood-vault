@@ -22,7 +22,6 @@ Global options are accepted before or after the command name, before `--`. Both 
 | `--config <file>` | Config file path. Default `$HOME/.config/vault/config.yaml`. Missing explicit file or invalid YAML exits `1`. |
 | `--color <auto\|always\|never>` | Color mode. `auto` uses color only when standard output is a terminal and `NO_COLOR` is absent. Invalid value exits `2`. |
 | `--no-color` | Disables color. Overrides color mode. |
-| `--verbose`, `-v` | Verbose flag. No command ever prints secret values, including with verbose enabled. |
 | `--help`, `-h` | Prints top-level help to standard output and exits `0` before loading config or opening a vault. |
 | `--version`, `-V` | Prints `0.1.0` and exits `0` before loading config or opening a vault. |
 
@@ -124,7 +123,7 @@ Disabled because Keychain session caching is off.
 ## set
 
 ```text
-vault set <project>/<environment>/<key> [value] [options]
+vault set <project>/<environment>/<key> [options]
 ```
 
 Creates a new secret or updates an existing key.
@@ -147,9 +146,9 @@ Creates a new secret or updates an existing key.
 Examples:
 
 ```sh
-vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 vault set myapp/dev/DB_PASSWORD --type password
-vault set myapp/prod/STRIPE_KEY sk_live_example --expires-in 90d --rotate-after 30d
+vault set myapp/prod/STRIPE_KEY --expires-in 90d --rotate-after 30d
 ```
 
 ## get
