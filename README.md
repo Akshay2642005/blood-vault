@@ -30,6 +30,10 @@ Choose a release with `VAULT_VERSION=0.1.0` or `--version 0.1.0`. The script ins
 
 Vault 0.1.x does not store keys in the macOS Keychain. After installing, run commands in a terminal and enter the master password when prompted. `vault unlock` verifies the password for that run only. `vault lock --forget` removes legacy Keychain items left by older versions.
 
+## Security and compatibility
+
+See the [threat model](docs/threat-model.md), [security checklist](docs/security-checklist.md), [compatibility policy](docs/compatibility.md), and [keychain decision](docs/adr/0004-keychain-access-control.md).
+
 ## Build and test
 
 ```sh
@@ -52,7 +56,7 @@ All workspace packages live under `packages/`. SQLite migrations live in `migrat
 ```sh
 ./vault init
 ./vault project create myapp
-./vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+./vault set myapp/development/API_KEY --type api_key --tags backend,api
 ./vault get myapp/development/API_KEY
 ./vault get myapp/development/API_KEY --show
 ./vault list myapp/development

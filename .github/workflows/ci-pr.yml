@@ -173,6 +173,21 @@ jobs:
         working-directory: spikes
         run: blood run probes/portable.blood
 
+  doc-claims:
+    name: doc-claims
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check documentation claims
+        run: node .github/scripts/ci/check-doc-claims.mjs
+
   # ───────────────────────────────────────────────────────────────────────────
   # Security: PR-scoped. Deep scanning lives in security.yml (main + weekly).
   # ───────────────────────────────────────────────────────────────────────────
@@ -213,7 +228,7 @@ jobs:
   # ───────────────────────────────────────────────────────────────────────────
   pr-summary:
     name: pr-summary
-    needs: [gate, check, lint, test, build, g0-probes, dependency-review, secret-scan]
+    needs: [gate, check, lint, test, build, g0-probes, doc-claims, dependency-review, secret-scan]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -235,11 +250,12 @@ jobs:
           TEST: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
           G0: ${{ needs.g0-probes.result }}
+          DOCS: ${{ needs.doc-claims.result }}
           DEPS: ${{ needs.dependency-review.result }}
           SECRETS: ${{ needs.secret-scan.result }}
         run: |
           verdict="pass"
-          for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${G0}" "${DEPS}" "${SECRETS}"; do
+          for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${G0}" "${DOCS}" "${DEPS}" "${SECRETS}"; do
             case "$r" in failure|cancelled) verdict="fail" ;; esac
           done
           {
@@ -257,6 +273,7 @@ jobs:
             echo "| test | ${TEST} |"
             echo "| build | ${BUILD} |"
             echo "| g0-probes | ${G0} |"
+            echo "| doc-claims | ${DOCS} |"
             echo "| dependency-review | ${DEPS} |"
             echo "| secret-scan | ${SECRETS} |"
             if [ "${RUN_CI}" = "true" ] && [ "${WORKSPACE}" = "false" ]; then

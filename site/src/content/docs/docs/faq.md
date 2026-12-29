@@ -60,7 +60,7 @@ It injects every secret from that environment as environment variables, override
 Re-run `vault set` with `--type` and `--tags`:
 
 ```sh
-vault set myapp/development/API_KEY new-value --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 ```
 
 On update, `set` defaults to type `generic` and no tags when flags are omitted. `vault rotate` preserves existing type, tags, expiry, and rotation dates unless you pass replacements.

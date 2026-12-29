@@ -48,7 +48,7 @@ Retained command names, aliases, and path shapes match Go Vault:
 | `list`, `project`, `search`, `delete` aliases `ls`, `pr`, `find`, `rm` | Preserved; `rm` also aliases top-level `delete` |
 | Environment aliases `dev`, `stage`, `prod` | Normalized to `development`, `staging`, `production` in all commands, including `delete` and `version` |
 | Config path `~/.config/vault/config.yaml` | Preserved, including legacy flat `storage.type` and `storage.path` |
-| Env, JSON, YAML export and import shapes | Preserved and locked by fixtures |
+| Env, JSON, YAML export and import shapes | Preserved by version 1 compatibility rules |
 | Internal vault dump helpers for old cross-backend tests | Not part of the local product |
 
 ### Intentional fixes and behavior changes

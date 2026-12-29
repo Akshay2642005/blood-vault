@@ -8,7 +8,7 @@ Commands:
   unlock                            Verify the master password for this run only
   lock [--forget]                   Clear legacy Keychain items (and master item with --forget)
   register                          Disabled; session caching is off
-  set <project>/<env>/<key> [value] Set a secret
+  set <project>/<env>/<key>         Set a secret (value is prompted or passed by the shell)
   get <project>/<env>/<key>         Show a secret (masked by default)
   list [project[/env]]              List projects, environments, or secrets
   delete <project>/<env>/<key>      Delete a secret
@@ -24,13 +24,12 @@ Commands:
   backup [-o <file|dir>]            Make a consistent local backup
   restore <file> --force            Restore from a backup
   completion <shell>                Print shell completion script
-  help [command]                    Show this help
+  help                              Show this help
 
 Global options:
   --config <file>                   Config file path
   --color <auto|always|never>       Color output mode
   --no-color                        Disable color
-  --verbose, -v                     Verbose output
   --help, -h                        Show help
   --version, -V                     Show binary version (0.1.0)
 

@@ -56,7 +56,7 @@ This release has no CLI command to add custom environments or edit project descr
 ## Store secrets
 
 ```sh
-vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 vault set myapp/dev/DB_PASSWORD --type password
 ```
 
@@ -73,7 +73,7 @@ Secret keys must be non-empty, at most 256 characters, and cannot contain `=`, n
 `--tags` accepts comma-separated values and can be repeated:
 
 ```sh
-vault set myapp/production/STRIPE_KEY sk_live_example \
+vault set myapp/production/STRIPE_KEY \
   --type api_key \
   --tags payments,production \
   --tags billing \
@@ -177,7 +177,7 @@ Diff compares metadata checksums only and never prints values.
 ## Update, rotate, and view history
 
 ```sh
-vault set myapp/development/API_KEY sk_new_value --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 vault rotate myapp/development/API_KEY --length 32
 vault rotate myapp/development/API_KEY --value "explicit-new-value"
 vault version myapp/dev/API_KEY

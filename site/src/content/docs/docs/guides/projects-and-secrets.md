@@ -76,7 +76,7 @@ Values must not be empty and are limited to 1 MB. Tags are comma-separated value
 ## Creating and updating secrets
 
 ```sh
-vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 vault set myapp/development/API_KEY   # prompts for the value without echo
 ```
 
@@ -88,7 +88,7 @@ vault set myapp/development/API_KEY   # prompts for the value without echo
 ### Expiry and rotation dates
 
 ```sh
-vault set myapp/production/STRIPE_KEY sk_live_example \
+vault set myapp/production/STRIPE_KEY \
   --type api_key \
   --expires-in 90d \
   --rotate-after 30d

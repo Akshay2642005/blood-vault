@@ -30,7 +30,7 @@ Environment aliases resolve to canonical names everywhere: `dev` becomes `develo
 ## 3. Store a secret
 
 ```sh
-vault set myapp/development/API_KEY sk_live_example --type api_key --tags backend,api
+vault set myapp/development/API_KEY --type api_key --tags backend,api
 ```
 
 `set` encrypts the value and records version 1. The command prints metadata only:
