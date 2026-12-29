@@ -76,6 +76,7 @@ pub fn verify_manifest(root: str, root_label: str, manifest_text: str) -> (bool,
         }
         let rel = parts[0u64].clone()
         let want = parts[1u64].clone()
+        count += 1u64
         let full = q17_join(root.clone(), rel.clone())
         let result = sha256_file(full)
         if !result.0 {
