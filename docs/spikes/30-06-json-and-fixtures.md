@@ -5,23 +5,23 @@
 | Roadmap task | 30-06 |
 | Date | 2026-12-29 |
 | Toolchain | Blood 0.0.22 |
-| Commit | working tree on 2026-12-29 |
+| Commit | `19dd6ae` |
 | Claim scope | `macos-arm64`, `linux-x86_64` |
-| Targets observed | `macos-arm64` (macOS 26.6.2) |
-| Targets unverified | `linux-x86_64` |
+| Targets observed | `macos-arm64` (macOS 26.6.2), `linux-x86_64` (CI run 52552707453) |
+| Targets unverified | none |
 | Probe command | `cd spikes && blood run probes/portable.blood` |
 
 ## U-06 JSON
 
 | Unknown | Claim | Verdict | Evidence | Fallback | Fallback ADR |
 |---|---|---|---|---|---|
-| U-06 | `std.json` exists and can encode and decode a small record | NO GO | `u06.json` reported `supported` on `macos-arm64`: `@derive(std.Json)` record encoded and decoded with matching `name` and `count` using `std.json.encode` and `std.json.decode`. `linux-x86_64` was not run. | Use `std.json` with derived record types for `--json` output. If a target lacks it, write a small deterministic JSON writer for output only and keep parsing limited to typed records. | none |
+| U-06 | `std.json` exists and can encode and decode a small record | GO | On both `macos-arm64` and `linux-x86_64`, `u06.json` reported `supported`: `@derive(std.Json)` record encoded and decoded with matching `name` and `count` using `std.json.encode` and `std.json.decode`. Linux evidence: green `g0-probes` CI run 52552707453 at commit `19dd6ae`. | Use `std.json` with derived record types for `--json` output. If a future target lacks it, write a small deterministic JSON writer for output only and keep parsing limited to typed records. | none |
 
 ## Q-17 Fixture UTF-8 scan
 
 | Unknown | Claim | Verdict | Evidence | Fallback | Fallback ADR |
 |---|---|---|---|---|---|
-| Q-17 | Every text field in the v1 fixtures is valid UTF-8, using a fixed manifest and declared text scope | NO GO | `q17.fixture_utf8` reported `supported` on `macos-arm64`: `manifest_files=13 hashes_ok_before_after=true text_fields_scanned=509 invalid_utf8=0 blob_cells_excluded=33 skipped_missing=0`. `linux-x86_64` was not run. | Keep strict UTF-8 decoding with explicit errors for text fields. If a future fixture has invalid bytes, record only counts and file and field names, never values, and add that case to the scan test. | none |
+| Q-17 | Every text field in the v1 fixtures is valid UTF-8, using a fixed manifest and declared text scope | GO | On both `macos-arm64` and `linux-x86_64`, `q17.fixture_utf8` reported `supported`: `manifest_files=13 hashes_ok_before_after=true text_fields_scanned=509 invalid_utf8=0 blob_cells_excluded=33 skipped_missing=0`. Linux evidence: green `g0-probes` CI run 52552707453 at commit `19dd6ae`. | Keep strict UTF-8 decoding with explicit errors for text fields. If a future fixture has invalid bytes, record only counts and file and field names, never values, and add that case to the scan test. | none |
 
 ## Scan method
 

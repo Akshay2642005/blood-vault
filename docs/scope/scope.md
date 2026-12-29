@@ -23,9 +23,9 @@ Answer the open toolchain and platform questions with evidence, so later securit
 
 - [x] Design it (spec): `/architect stage 0 spikes`
 - [ ] Build it: `/develop stage 0 spikes`
-   - [ ] Probe workspace, portable runner, required CI job, and the U-01 transaction proof (AC-2, AC-3, AC-11, AC-12)
-   - [ ] SQLite capability and file mode evidence (AC-4, AC-5)
-   - [ ] Process, JSON, and fixture evidence (AC-6, AC-7, AC-9)
+   - [x] Probe workspace, portable runner, required CI job, and the U-01 transaction proof (AC-2, AC-3, AC-11, AC-12)
+   - [x] SQLite capability and file mode evidence (AC-4, AC-5)
+   - [x] Process, JSON, and fixture evidence (AC-6, AC-7, AC-9)
    - [ ] Keychain decision, G0 index, and signoff (AC-1, AC-8, AC-10, AC-13)
 - [ ] Verify it: `/check verify stage 0 spikes`
 
