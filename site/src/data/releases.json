@@ -1,35 +1,65 @@
 {
   "latest": {
-    "tag": "v0.1.0",
-    "version": "0.1.0",
-    "name": "blood-vault v0.1.0",
-    "publishedAt": "2026-12-26T10:14:44Z",
-    "date": "2026-12-26",
-    "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.0",
+    "tag": "v0.1.1",
+    "version": "0.1.1",
+    "name": "blood-vault v0.1.1",
+    "publishedAt": "2026-12-30T02:24:53Z",
+    "date": "2026-12-30",
+    "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.1",
     "prerelease": false,
-    "bodyHtml": "<p><strong>Full Changelog</strong>: <a href=\"https://github.com/Akshay2642005/vault/commits/v0.1.0\">https://github.com/Akshay2642005/vault/commits/v0.1.0</a></p>",
+    "bodyHtml": "<h3>Security</h3>\n<ul>\n<li>Hardened file modes to explicit <code>0600</code> for the database, sidecars, backups, pre-restore files, and exports, with symlink rejection. Added real filesystem mode tests.</li>\n<li>Disabled macOS Keychain session caching and the Touch ID helper under ADR-0004. Vault no longer reads or writes <code>vault.master</code> or <code>vault.session</code>, passes keys in argv, uses <code>-A</code>, or compiles and runs Swift helpers from <code>~/.cache/vault</code>. <code>vault lock --forget</code> removes legacy Keychain items without reading them.</li>\n</ul>\n<h3>Added</h3>\n<ul>\n<li>Added threat model v1, security checklist, compatibility policy, and a CI check for removed documentation claims.</li>\n<li><strong>Stage 0 probe workspace.</strong> A standalone <code>spikes/</code> Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The <code>g0-probes</code> CI job runs the probe harness on Ubuntu and macOS.</li>\n<li><strong>Stage 0 evidence.</strong> Six spike notes under <code>docs/spikes/</code>, a G0 index, a keychain safety test, and a draft keychain access control ADR record the observed verdicts, fallbacks, and open Linux checks.</li>\n</ul>",
     "assets": [
       {
         "name": "blood-vault-darwin-arm64.tar.gz",
-        "size": 2911170,
-        "sha256": "533b97138e230ead92889d8cc50b1412d4a45dee863e430e83f8d1ed3f6c2acd",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-darwin-arm64.tar.gz"
+        "size": 2905226,
+        "sha256": "255b02c23e7b1861adfb6e39b20d8dfc3d17102afb11e98d0287271278b8f974",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/blood-vault-darwin-arm64.tar.gz"
       },
       {
         "name": "blood-vault-linux-x86_64.tar.gz",
-        "size": 3048818,
-        "sha256": "eeeda1d9ce4adee9b973e9219bd9529194c398444653b6faea26ea6bac8654d3",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/blood-vault-linux-x86_64.tar.gz"
+        "size": 3044070,
+        "sha256": "02f09a516b1b8ddf318737ac2f7bca12fce7c4163de2d32c23e7de4c43d078f8",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/blood-vault-linux-x86_64.tar.gz"
       },
       {
         "name": "SHA256SUMS",
         "size": 196,
-        "sha256": "b6031e3ebbddf5096bceaf315046f465f520347ca903259c94d10f5f30a27e03",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.0/SHA256SUMS"
+        "sha256": "df2f43b215857411a6481c2fb93b5dbd901a6d3794a1865c7a3553c8da7c7cbd",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/SHA256SUMS"
       }
     ]
   },
   "releases": [
+    {
+      "tag": "v0.1.1",
+      "version": "0.1.1",
+      "name": "blood-vault v0.1.1",
+      "publishedAt": "2026-12-30T02:24:53Z",
+      "date": "2026-12-30",
+      "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.1",
+      "prerelease": false,
+      "bodyHtml": "<h3>Security</h3>\n<ul>\n<li>Hardened file modes to explicit <code>0600</code> for the database, sidecars, backups, pre-restore files, and exports, with symlink rejection. Added real filesystem mode tests.</li>\n<li>Disabled macOS Keychain session caching and the Touch ID helper under ADR-0004. Vault no longer reads or writes <code>vault.master</code> or <code>vault.session</code>, passes keys in argv, uses <code>-A</code>, or compiles and runs Swift helpers from <code>~/.cache/vault</code>. <code>vault lock --forget</code> removes legacy Keychain items without reading them.</li>\n</ul>\n<h3>Added</h3>\n<ul>\n<li>Added threat model v1, security checklist, compatibility policy, and a CI check for removed documentation claims.</li>\n<li><strong>Stage 0 probe workspace.</strong> A standalone <code>spikes/</code> Blood workspace runs portable G0 probes for transactions, SQLite capabilities, file modes, process behavior, JSON support, and fixture text. The <code>g0-probes</code> CI job runs the probe harness on Ubuntu and macOS.</li>\n<li><strong>Stage 0 evidence.</strong> Six spike notes under <code>docs/spikes/</code>, a G0 index, a keychain safety test, and a draft keychain access control ADR record the observed verdicts, fallbacks, and open Linux checks.</li>\n</ul>",
+      "assets": [
+        {
+          "name": "blood-vault-darwin-arm64.tar.gz",
+          "size": 2905226,
+          "sha256": "255b02c23e7b1861adfb6e39b20d8dfc3d17102afb11e98d0287271278b8f974",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/blood-vault-darwin-arm64.tar.gz"
+        },
+        {
+          "name": "blood-vault-linux-x86_64.tar.gz",
+          "size": 3044070,
+          "sha256": "02f09a516b1b8ddf318737ac2f7bca12fce7c4163de2d32c23e7de4c43d078f8",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/blood-vault-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "SHA256SUMS",
+          "size": 196,
+          "sha256": "df2f43b215857411a6481c2fb93b5dbd901a6d3794a1865c7a3553c8da7c7cbd",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.1/SHA256SUMS"
+        }
+      ]
+    },
     {
       "tag": "v0.1.0",
       "version": "0.1.0",
