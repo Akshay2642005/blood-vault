@@ -6,6 +6,10 @@ Website and documentation: https://blood-vault.pages.dev — [install guide](htt
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 
+## Local only policy
+
+Vault remains a local developer tool with no network sync until two releases land: an AWS-LC release and a stable Blood release. The repository is MIT licensed, so anyone may fork it and build a cloud or network side for an internal network at their own risk. That fork is not supported or endorsed by this project, and Vault itself does not add a cloud tier or sync service before those releases.
+
 ## Requirements
 
 - Blood toolchain pinned by `workspace.blood` at `0.0.22`
