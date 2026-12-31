@@ -9,7 +9,7 @@ No. Vault 0.1.1 is pre-alpha. The Blood toolchain and its official crypto and SQ
 
 ## Does Vault sync, use Postgres, or talk to a server?
 
-No. Vault stores everything in one local SQLite file. No workspace package requests `.Net`, and there is no sync command, remote backend, telemetry, or cloud backup. Go-era sync and Postgres config keys are ignored, and legacy sync tables in old databases are left untouched.
+No. Vault stores everything in one local SQLite file. No workspace package requests `.Net`, and there is no sync command, remote backend, telemetry, or cloud backup. Go-era sync and Postgres config keys are ignored, and legacy sync tables in old databases are left untouched. Vault stays a local developer tool with no network sync until an AWS-LC release and a stable Blood release both exist. The repository is MIT licensed, so you may fork it and build a cloud side for an internal network at your own risk; that fork is not supported or endorsed by this project.
 
 ## Where is my vault stored?
 

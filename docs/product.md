@@ -9,6 +9,8 @@ Vault is a command line secrets manager for one person or a small team working o
 
 The product is deliberately local only. It does not talk to a server, does not sync with another store, and does not use Postgres. A backup is a local SQLite copy of the vault file.
 
+Vault remains local developer only with no network sync until an AWS-LC release and a stable Blood release both exist. The repository is MIT licensed, so anyone may fork it and build a cloud or network side for an internal network at their own risk. Such a fork is outside this project's support and security claims.
+
 ## Why this product exists
 
 Developers keep API keys, database passwords, tokens, and signing certificates in shell history, dotfiles, notes, and source files. Those habits leak secrets and make rotation hard. Vault gives one safe place for those values on a developer machine, with encryption at rest and a command line that fits existing shell and script workflows.

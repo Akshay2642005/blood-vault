@@ -553,6 +553,8 @@ Measured from repo/CI/release data (GitHub release downloads, issue labels, PR c
 | Backup encryption | "Values inside the vault and its backups are encrypted; text such as project/environment/secret names and tags is not." | SEC-14 decision |
 | Package managers / signed install | "Install from GitHub release archives or the installer script (checksum verification fail-closed in 0.1.1)." | BLD-06, SUP-01/03/04 |
 
+**Local only policy:** Vault remains a local developer tool with no network sync until an AWS-LC release and a stable Blood release both exist. The repository is MIT licensed, so anyone may fork it and build a cloud or network side for an internal network at their own risk; that fork is not supported or endorsed by this project, and no upstream cloud tier or sync service is planned before those releases.
+
 **Hard "not yet":** no public launch/Show HN before G1; no "agent-safe/audited" wording before G2/G3; no `.env`/YAML round-trip guarantee before DAT-06; no MCP/skill claiming enforcement before AGT + G3; no default auto-loading secrets in shells (DX-09 is opt-in); no Windows/macOS Intel/WASM/browser vault handling real secrets; no SQLCipher/metadata encryption before ADR-0008 + Blood feasibility; no auto-migration on open; no removing legacy sync tables pre-major; no reusable `vault.*` libraries pre-audit; no paid/cloud tiers; no feature-bloat parity chase (expose Vault as a local provider/manifest instead). Evidence-gated 0.4+ bets are the last table above; they need ADR + user evidence + capability proof + review.
 
 ---

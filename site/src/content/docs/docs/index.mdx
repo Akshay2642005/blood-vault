@@ -6,7 +6,7 @@ template: doc
 
 import { Aside, Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Vault is a local-first command line secrets manager written in Blood. It stores projects, environments, and encrypted secret values in one SQLite file on your machine, unlocked with a master password. There is no server, no sync, no Postgres, and no network capability in any workspace package.
+Vault is a local-first command line secrets manager written in Blood. It stores projects, environments, and encrypted secret values in one SQLite file on your machine, unlocked with a master password. There is no server, no sync, no Postgres, and no network capability in any workspace package. Vault remains local developer only with no network sync until an AWS-LC release and a stable Blood release. The MIT license lets you fork it for a cloud side on an internal network at your own risk; that fork is not supported by this project.
 
 <Aside type="danger" title="Pre-alpha software">
 Vault 0.1.1 is pre-alpha. The Blood toolchain and its official crypto and SQLite libraries are pre-alpha and unaudited. Treat Vault as a local developer tool, not a production security boundary.
