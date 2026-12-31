@@ -241,6 +241,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      issues: write
       actions: read
     steps:
       - name: Aggregate the run
@@ -259,13 +260,30 @@ jobs:
           DOCS: ${{ needs.doc-claims.result }}
           DEPS: ${{ needs.dependency-review.result }}
           SECRETS: ${{ needs.secret-scan.result }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           verdict="pass"
           for r in "${GATE}" "${CHECK}" "${LINT}" "${TEST}" "${BUILD}" "${G0}" "${DOCS}" "${DEPS}" "${SECRETS}"; do
             case "$r" in failure|cancelled) verdict="fail" ;; esac
           done
+          icon() {
+            case "$1" in
+              success) echo "✅" ;;
+              failure) echo "❌" ;;
+              cancelled) echo "⚠️" ;;
+              skipped) echo "⏭️" ;;
+              *) echo "•" ;;
+            esac
+          }
+          if [ "$verdict" = "pass" ]; then status_icon="✅"; status_text="pass"; else status_icon="❌"; status_text="fail"; fi
+          short_sha="${HEAD_SHA:0:7}"
           {
-            echo "## PR validation — ${verdict}"
+            echo "<!-- vault-pr-summary -->"
+            echo "## PR validation — ${status_icon} ${status_text}"
+            echo ""
+            echo "Commit: \`${short_sha}\` · [workflow run](${RUN_URL})"
             echo ""
             echo "**Decision:** \`${GATE_REASON}\`"
             echo "**Components:** \`${COMPONENTS:-none}\`"
@@ -273,17 +291,27 @@ jobs:
             echo ""
             echo "| job | result |"
             echo "|---|---|"
-            echo "| gate | ${GATE} |"
-            echo "| check | ${CHECK} |"
-            echo "| lint | ${LINT} |"
-            echo "| test | ${TEST} |"
-            echo "| build | ${BUILD} |"
-            echo "| g0-probes | ${G0} |"
-            echo "| doc-claims | ${DOCS} |"
-            echo "| dependency-review | ${DEPS} |"
-            echo "| secret-scan | ${SECRETS} |"
-            if [ "${RUN_CI}" = "true" ] && [ "${WORKSPACE}" = "false" ]; then
-              echo ""
+            echo "| gate | $(icon "${GATE}") ${GATE} |"
+            echo "| check | $(icon "${CHECK}") ${CHECK} |"
+            echo "| lint | $(icon "${LINT}") ${LINT} |"
+            echo "| test | $(icon "${TEST}") ${TEST} |"
+            echo "| build | $(icon "${BUILD}") ${BUILD} |"
+            echo "| g0-probes | $(icon "${G0}") ${G0} |"
+            echo "| doc-claims | $(icon "${DOCS}") ${DOCS} |"
+            echo "| dependency-review | $(icon "${DEPS}") ${DEPS} |"
+            echo "| secret-scan | $(icon "${SECRETS}") ${SECRETS} |"
+            echo ""
+            echo "_Updated automatically by the pr-summary job._"
+          } > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${PR_NUMBER:-}" ]; then
+            export GH_TOKEN="${{ github.token }}"
+            existing="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate --jq '.[] | select(.body | contains("<!-- vault-pr-summary -->")) | .id' | head -n 1)"
+            payload="$(jq -Rs '{body: .}' summary.md)"
+            if [ -n "$existing" ]; then
+              printf '%s' "$payload" | gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" --input - >/dev/null
+            else
+              printf '%s' "$payload" | gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --input - >/dev/null
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          fi
           [ "$verdict" = "pass" ] || exit 1
