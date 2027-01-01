@@ -127,6 +127,16 @@ pub struct UpgradeStatus {
     pub needs_upgrade: bool,
 }
 
+pub fn unlock_with_cached_key(key: Vec<u8>, vault_id: str, key_id: str) -> Session needs { sql.Db } fails { sql.Error, StoreError } {
+    let meta = load_meta()?
+    if meta.envelope_version < 2i64 { fail StoreError.InvalidPassword }
+    let expected_vault = meta.vault_id ?? ""
+    let expected_key = meta.key_id ?? ""
+    if expected_vault != vault_id || expected_key != key_id { fail StoreError.InvalidPassword }
+    if key.len() != 32u64 { fail StoreError.InvalidPassword }
+    Session { key: key.clone(), vault_id: vault_id.clone(), key_id: key_id.clone(), envelope_version: 2i64 }
+}
+
 pub fn upgrade_status() -> UpgradeStatus needs { sql.Db } fails { sql.Error, StoreError } {
     let meta = load_meta()?
     let secrets_count = sql"SELECT COUNT(*) AS n FROM secrets".scalar<i64>()?

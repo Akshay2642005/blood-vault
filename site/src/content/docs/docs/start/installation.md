@@ -134,7 +134,7 @@ VAULT_MIGRATIONS_DIR=/path/to/vault/migrations ./vault list
 
 ## After installing over an existing vault
 
-Vault reads an existing vault file automatically from the configured path. Run commands in a terminal and enter the master password when prompted. `vault lock --forget` removes legacy Keychain items from older versions.
+Vault reads an existing vault file automatically from the configured path. On macOS, the signed Keychain helper is installed beside `vault`. Run `vault register` to enroll Touch ID and `vault unlock --ttl 1h` for a TTL session. On other platforms run commands in a terminal and enter the master password when prompted.
 
 If you use a custom configuration file, pass `--config <file>` to each command.
 

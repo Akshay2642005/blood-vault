@@ -30,7 +30,7 @@ or:
 curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh | sh
 ```
 
-Choose a release with `VAULT_VERSION=0.1.2` or `--version 0.1.2`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
+Choose a release with `VAULT_VERSION=0.1.3` or `--version 0.1.3`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
 
 Vault 0.1.x does not store keys in the macOS Keychain. After installing, run commands in a terminal and enter the master password when prompted. `vault unlock` verifies the password for that run only. `vault lock --forget` removes legacy Keychain items left by older versions.
 
@@ -125,19 +125,25 @@ Existing Go era vault databases open without migration. The schema version 1 lay
 
 ## Lock, unlock, and agents
 
-Vault does not cache the derived key or a session key in the macOS Keychain. Session caching is disabled by default under ADR-0004. Every command that needs the vault key prompts for the master password on a terminal, and the key stays in process memory for that command only.
+On macOS, Vault can cache a short lived session key in the login Keychain through a signed helper, and Touch ID can unlock an enrolled vault. The master password always remains the fallback and the root secret.
 
 ```sh
-./vault unlock
+./vault register
+./vault unlock --ttl 2h
 ./vault lock
 ./vault lock --forget
 ```
 
-`vault unlock` verifies the master password on a terminal but does not persist a session. `vault register` is disabled and returns an error. `vault lock` and `vault lock --forget` clear legacy Keychain items from older versions without reading them.
-
-The Touch ID helper is disabled. Vault does not compile or execute Swift code from `~/.cache/vault`, and Touch ID is not a security boundary.
+- `vault register` verifies the master password and enrolls the vault DEK for Touch ID unlock. It does not cache the master password.
+- `vault unlock` creates a session with a default 8 hour lifetime and 15 minute idle timeout. `--ttl` accepts `s`, `m`, `h`, or `d` durations such as `30m` or `2h`.
+- While a session is valid, commands use it without asking for the password. Each use updates the last used time.
+- `vault lock` clears the active session. `vault lock --forget` also removes Touch ID enrollment and legacy master items.
+- `vault` never passes key material in command arguments and never compiles helpers at runtime. The helper is built and signed with the release, and its signature is verified before use.
+- Touch ID is a convenience gate for unlock. It is not biometric encryption and the master password remains required when Touch ID is unavailable.
+- Linux has no Keychain session cache and prompts for the master password on a terminal.
 
 Environment flags for tests and automation:
 
-- `VAULT_NO_KEYCHAIN=1` disables legacy Keychain cleanup.
-- `VAULT_NO_TOUCH_ID=1` is accepted for compatibility and has no effect because Touch ID is disabled.
+- `VAULT_KEYCHAIN_HELPER=/path/to/vault-keychain-helper` overrides the helper path for local tests.
+- `VAULT_NO_KEYCHAIN=1` skips legacy Keychain cleanup.
+- `VAULT_NO_TOUCH_ID=1` is accepted for compatibility.

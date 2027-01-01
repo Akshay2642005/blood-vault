@@ -19,7 +19,7 @@ Vault prompts for a new master password and confirmation with echo disabled. Pas
 - At least one digit
 - At least one special character
 
-A password mismatch or weak password fails with a runtime error and no vault is written. On success Vault creates schema version 1 at the configured primary path (default `~/.local/share/vault/vault.db`). It does not store keys in the Keychain.
+A password mismatch or weak password fails with a runtime error and no vault is written. On success Vault creates schema version 1 at the configured primary path (default `~/.local/share/vault/vault.db`). On macOS you can run `vault register` and `vault unlock --ttl 1h` to use Touch ID and a TTL session.
 
 :::caution
 There is no password recovery command. If you lose the master password, encrypted values in that vault and its backups cannot be decrypted.

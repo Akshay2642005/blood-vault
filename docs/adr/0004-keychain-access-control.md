@@ -1,7 +1,7 @@
 # ADR-0004 Keychain access control and helper signing under no FFI
 
 Date: 2026-12-29
-Status: Accepted
+Status: Superseded by ADR-0010
 Accepted: 2026-12-29
 Related: U-07, U-12 signing, SEC-03
 

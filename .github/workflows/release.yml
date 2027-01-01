@@ -47,6 +47,9 @@ jobs:
         run: blood lint
       - name: Test
         run: blood test
+      - name: Build keychain helper (macOS)
+        if: matrix.target == 'darwin-arm64'
+        run: bash tools/keychain-helper/build.sh vault-keychain-helper
       - name: Build and verify version
         id: build
         shell: bash
@@ -78,7 +81,12 @@ jobs:
           cp install.sh staging/install.sh
           cp README.md staging/README.md
           cp -R migrations staging/migrations
-          tar -C staging -czf "dist/blood-vault-${{ matrix.target }}.tar.gz" vault install.sh README.md migrations
+          files=(vault install.sh README.md migrations)
+          if [ -f vault-keychain-helper ]; then
+            cp vault-keychain-helper staging/vault-keychain-helper
+            files+=(vault-keychain-helper)
+          fi
+          tar -C staging -czf "dist/blood-vault-${{ matrix.target }}.tar.gz" "${files[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-${{ matrix.target }}

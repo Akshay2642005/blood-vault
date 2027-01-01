@@ -123,5 +123,5 @@ vault restore backup.db --force
 - [Your first vault](/docs/start/first-vault) explains projects, environments, and secret metadata in depth.
 - [Import & export](/docs/guides/import-export) covers file formats.
 - [Run a command](/docs/guides/run) covers child process behavior.
-- [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) explains why session caching is disabled.
+- [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) explains TTL sessions and Touch ID unlock.
 - [Command reference](/docs/reference/commands) documents every option.

@@ -14,7 +14,8 @@ This page lists environment variables Vault reads, installer variables, output b
 | `NO_COLOR` | Terminal UI | When present, disables automatic color output. Explicit `--color always` still turns color on unless `--no-color` is passed. |
 | `VAULT_MIGRATIONS_DIR` | Startup | Overrides the migrations directory. Highest priority in migration lookup. |
 | `VAULT_NO_KEYCHAIN` | Auth / Keychain | Any non-empty value other than `0` skips legacy Keychain cleanup. Commands already prompt for the master password on a terminal. |
-| `VAULT_NO_TOUCH_ID` | Auth / Keychain | Accepted for compatibility; has no effect because Touch ID is disabled. |
+| `VAULT_KEYCHAIN_HELPER` | Auth / Keychain | Override the signed Keychain helper path for local tests. |
+| `VAULT_NO_TOUCH_ID` | Auth / Keychain | Accepted for compatibility. |
 
 Vault reads `USER` or `USERNAME` only for actor metadata; it never reads passwords from environment variables or standard input.
 
@@ -56,7 +57,7 @@ Every user-controlled field rendered to the terminal is sanitized: ESC becomes `
 - Master passwords and new secret values are read through the terminal with echo disabled.
 - If a vault is locked and standard input is not a terminal, Vault fails with `vault: vault is locked; run \`vault unlock\`` and exit `1` instead of reading a password from a pipe.
 - Initialize prompts twice and requires: at least 8 characters, an uppercase letter, a lowercase letter, a digit, and a special character.
-- Touch ID is disabled; commands prompt for the master password on a terminal.
+- Touch ID is used by `vault unlock` when the vault is enrolled; the master password always remains the fallback.
 - No prompt or error ever echoes or prints a password, derived key, or secret value.
 
 ## Exit codes

@@ -118,7 +118,7 @@ When `storage.backup.path` ends in `/`, `vault backup` without `-o` appends the 
 | Primary database | `~/.local/share/vault/vault.db` | `storage.primary.path`, `storage.primary.local.path`, legacy `storage.path` |
 | Backup file | `~/.local/share/vault/vault.backup.db` | `storage.backup.path`, `storage.backup.local.path`, `backup -o` |
 | Migrations | `./migrations` or `~/.local/share/vault/migrations` | `VAULT_MIGRATIONS_DIR` |
-| Keychain / Touch ID | Disabled; legacy cleanup only | `VAULT_NO_KEYCHAIN`, `VAULT_NO_TOUCH_ID` accepted |
+| Keychain / Touch ID | Signed helper, TTL sessions, Touch ID enrollment | `VAULT_KEYCHAIN_HELPER`, `VAULT_NO_KEYCHAIN`, `VAULT_NO_TOUCH_ID` |
 
 Migrations are resolved separately from the YAML config. Vault checks `VAULT_MIGRATIONS_DIR`, then `./migrations/0001_schema.sql`, then `$HOME/.local/share/vault/migrations/0001_schema.sql`, then falls back to `./migrations`.
 

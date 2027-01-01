@@ -83,6 +83,10 @@ install_dir="${VAULT_INSTALL_DIR:-$HOME/.local/bin}"
 share_dir="${VAULT_SHARE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/vault}"
 mkdir -p "$install_dir" "$share_dir"
 install -m 0755 "$tmp/unpacked/vault" "$install_dir/vault"
+if [ -f "$tmp/unpacked/vault-keychain-helper" ]; then
+  install -m 0755 "$tmp/unpacked/vault-keychain-helper" "$install_dir/vault-keychain-helper"
+  echo "Installed keychain helper to $install_dir/vault-keychain-helper"
+fi
 rm -rf "$share_dir/migrations"
 cp -R "$tmp/unpacked/migrations" "$share_dir/migrations"
 

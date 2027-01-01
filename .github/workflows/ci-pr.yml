@@ -172,6 +172,9 @@ jobs:
       - name: Run portable G0 probes
         working-directory: spikes
         run: blood run probes/portable.blood
+      - name: Test signed Keychain helper
+        if: runner.os == 'macOS'
+        run: bash tools/keychain-helper/test.sh
 
   doc-claims:
     name: doc-claims

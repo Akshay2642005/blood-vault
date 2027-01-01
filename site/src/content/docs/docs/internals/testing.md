@@ -1,6 +1,6 @@
 ---
 title: "Testing"
-description: "Run Vault's Blood checks, tests, lint, build, and smoke script; learn the test suite, fixture strategy, and disabled Keychain paths."
+description: "Run Vault's Blood checks, tests, lint, build, and smoke script; learn the test suite, fixture strategy, and Keychain helper paths."
 ---
 
 Vault has a Blood test suite across 9 workspace packages, plus a pseudo-terminal smoke script. Tests replace live services with deterministic layers so they never touch a real home directory, login Keychain, biometric prompt, or network.
@@ -140,7 +140,7 @@ export VAULT_NO_KEYCHAIN=1
 export VAULT_NO_TOUCH_ID=1
 ```
 
-Keychain caching and Touch ID are disabled. Point a temporary config at a temporary database to check that commands prompt for the password and never write Keychain items. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) for details.
+Set `VAULT_KEYCHAIN_HELPER` to a signed local helper and use a temporary config and Keychain for manual checks. Never test against the login Keychain. See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain) for details.
 
 ## CI and releases
 

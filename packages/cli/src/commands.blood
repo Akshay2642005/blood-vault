@@ -706,14 +706,74 @@ priv fn handle_restore(rest: Vec<str>, globals: Globals, config: vault.config.Co
     0u8
 }
 
-priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs { sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process } fails { CliError } {
-    let p = parse_command(rest, [])?
+priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
+} fails { CliError } {
+    let p = parse_command(rest, [value_spec("--ttl")])?
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
-        err_usage<()>("usage: vault unlock")?
+        err_usage<()>("usage: vault unlock [--ttl <duration>]")?
     }
-    let _ = globals
-    let _ = config
-    err_runtime<()>("session caching is disabled; run commands in a terminal to enter the master password")?
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let policy = vault.auth.default_session_policy()
+    if opt_one(p.clone(), "--ttl") is .Some(raw_ttl) {
+        let seconds = vault.auth.parse_duration(raw_ttl.clone()) ?? err_usage<u64>("invalid duration for --ttl: ${raw_ttl}")?
+        policy = vault.auth.SessionPolicy {
+            idle_seconds: policy.idle_seconds,
+            overall_seconds: seconds,
+            remember_master: false,
+        }
+    }
+    if !vault.keychain.helper_available() {
+        err_runtime<()>("keychain helper unavailable; run commands in a terminal to enter the master password")?
+    }
+    if vault.auth.session_load(primary_path.clone()) is .Some(existing) {
+        let existing_policy = vault.auth.record_policy(existing.clone())
+        if vault.auth.session_is_valid(existing.clone(), existing_policy) && opt_one(p.clone(), "--ttl") is .None {
+            print_out(vault.ui.render_success("Vault is already unlocked", color_enabled(globals)))
+            print_out("\n")
+            return 0u8
+        }
+        if !vault.auth.session_is_valid(existing.clone(), existing_policy) {
+            let _ = vault.auth.session_delete(primary_path.clone())
+        }
+    }
+    let session_key: Vec<u8> = []
+    let vault_id = ""
+    let key_id = ""
+    if !vault.keychain.touch_id_disabled() && vault.auth.biometric_exists(primary_path.clone()) {
+        if vault.auth.biometric_load(primary_path.clone(), "Unlock Vault".clone()) is .Some(bio_record) {
+            let restored = vault.store.unlock_with_cached_key(bio_record.key.clone(), bio_record.vault_id.clone(), bio_record.key_id.clone()) catch { _ => vault.store.Session { key: [] } }
+            if restored.key.len() == 32u64 {
+                session_key = restored.key.clone()
+                vault_id = restored.vault_id.clone()
+                key_id = restored.key_id.clone()
+            }
+        }
+    }
+    if session_key.len() == 0u64 {
+        if !std.sys.Stdio.is_tty(0i32) {
+            err_runtime<()>("vault is locked; run in a terminal to enter the master password")?
+        }
+        let password = vault.auth.ask_password("Enter master password: ") catch { _ => err_runtime<str>("failed to read password")? }
+        let unlocked = vault.store.unlock(password) catch {
+            vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
+            _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
+        }
+        if unlocked.envelope_version < 2i64 {
+            err_runtime<()>("vault must be upgraded to envelope v2 before session caching; run `vault upgrade --apply`")?
+        }
+        session_key = unlocked.key.clone()
+        vault_id = unlocked.vault_id.clone()
+        key_id = unlocked.key_id.clone()
+    }
+    let record = vault.auth.session_record_for(session_key.clone(), vault_id.clone(), key_id.clone(), 2i64, policy.clone())
+    if !vault.auth.session_save(primary_path.clone(), record) {
+        err_runtime<()>("failed to store session in the Keychain")?
+    }
+    print_out(vault.ui.render_success("Vault unlocked", color_enabled(globals)))
+    print_out("\n")
+    print_out("Session expires in ${policy.overall_seconds} seconds (idle timeout ${policy.idle_seconds} seconds).\n")
     0u8
 }
 
@@ -723,8 +783,10 @@ priv fn handle_lock(rest: Vec<str>, globals: Globals, config: vault.config.Confi
         err_usage<()>("usage: vault lock [--forget]")?
     }
     let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let _ = vault.auth.session_delete(primary_path.clone())
     let _ = vault.keychain.clear_session_key(primary_path.clone())
     if has_flag(p, "--forget") {
+        let _ = vault.auth.biometric_delete(primary_path.clone())
         let _ = vault.keychain.forget_master_key(primary_path.clone())
     }
     print_out(vault.ui.render_success("Vault locked", color_enabled(globals)))
@@ -737,9 +799,31 @@ priv fn handle_register(rest: Vec<str>, globals: Globals, config: vault.config.C
 } fails { CliError } {
     let p = parse_command(rest, [])?
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault register")? }
+    if !vault.keychain.helper_available() {
+        err_runtime<()>("keychain helper unavailable; run commands in a terminal to enter the master password")?
+    }
+    if !std.sys.Stdio.is_tty(0i32) {
+        err_runtime<()>("vault register requires a terminal")?
+    }
+    let password = vault.auth.ask_password("Enter master password: ") catch { _ => err_runtime<str>("failed to read password")? }
+    let unlocked = vault.store.unlock(password) catch {
+        vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
+        _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
+    }
+    if unlocked.envelope_version < 2i64 {
+        err_runtime<()>("vault must be upgraded to envelope v2 before registering; run `vault upgrade --apply`")?
+    }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let policy = vault.auth.default_session_policy()
+    let bio_record = vault.auth.session_record_for(unlocked.key.clone(), unlocked.vault_id.clone(), unlocked.key_id.clone(), 2i64, policy.clone())
+    if !vault.auth.biometric_save(primary_path.clone(), bio_record) {
+        err_runtime<()>("failed to enroll Touch ID key in the Keychain")?
+    }
+    let session_record = vault.auth.session_record_for(unlocked.key.clone(), unlocked.vault_id.clone(), unlocked.key_id.clone(), 2i64, policy)
+    let _ = vault.auth.session_save(primary_path.clone(), session_record)
     let _ = globals
-    let _ = config
-    err_runtime<()>("session caching is disabled; run commands in a terminal to enter the master password")?
+    print_out(vault.ui.render_success("Vault registered for Touch ID and session caching", color_enabled(globals)))
+    print_out("\n")
     0u8
 }
 

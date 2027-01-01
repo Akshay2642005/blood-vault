@@ -5,9 +5,9 @@ pub fn render_help() -> str {
 
 Commands:
   init                              Initialize a new vault
-  unlock                            Verify the master password for this run only
-  lock [--forget]                   Clear legacy Keychain items (and master item with --forget)
-  register                          Disabled; session caching is off
+  unlock [--ttl <duration>]         Unlock with Touch ID or password and create a session
+  lock [--forget]                   Clear the active session (and Touch ID enrollment with --forget)
+  register                          Enroll this vault for Touch ID unlock
   set <project>/<env>/<key>         Set a secret (value is prompted or passed by the shell)
   meta <project>/<env>/<key>        Edit secret metadata without a value
   get <project>/<env>/<key>         Show a secret (masked by default)
@@ -33,7 +33,7 @@ Global options:
   --color <auto|always|never>       Color output mode
   --no-color                        Disable color
   --help, -h                        Show help
-  --version, -V                     Show binary version (0.1.2)
+  --version, -V                     Show binary version (0.1.3)
 
 Exit codes: 0 success, 1 runtime or lookup error, 2 usage error."#
 }
