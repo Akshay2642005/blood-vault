@@ -1,35 +1,65 @@
 {
   "latest": {
-    "tag": "v0.1.2",
-    "version": "0.1.2",
-    "name": "blood-vault v0.1.2",
-    "publishedAt": "2027-01-01T08:35:13Z",
+    "tag": "v0.1.3",
+    "version": "0.1.3",
+    "name": "blood-vault v0.1.3",
+    "publishedAt": "2027-01-01T14:23:31Z",
     "date": "2027-01-01",
-    "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.2",
+    "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.3",
     "prerelease": false,
-    "bodyHtml": "<h3>Security</h3>\n<ul>\n<li>Added envelope v2 with a random DEK wrapped by the password key, canonical AAD binding, dual read v1 and explicit <code>vault upgrade --check/--apply</code> with a verified backup and transactional rollback.</li>\n<li>Added KDF descriptor storage, Argon2id RFC 9106 vector coverage and descriptor based derivation. Legacy vaults use version 1 parameters.</li>\n<li>Modernized new vault password policy: 15 character minimum, spaces and Unicode allowed, no composition rules, offline common password blocklist and grandfathered existing vaults.</li>\n<li>Added strict UTF-8 decoding for secret values, metadata only version listing and no decryption for existence checks.</li>\n<li>Added migration ledger with checksums, no DB side effects for lock and restore, transactional create and update paths, backup integrity check, restore sidecar cleanup and symlink rejection.</li>\n<li>Added session policy and SessionCache seam with disabled and in memory adapters. Keychain caching and Touch ID remain disabled under ADR-0004.</li>\n<li>Added <code>vault meta</code> for metadata only edits.</li>\n</ul>\n<h3>Added</h3>\n<ul>\n<li>Typed <code>SecretRef</code>, <code>EnvRef</code> and <code>CommandContext</code> in the domain package.</li>\n<li>Upgrade command and explicit format version reporting.</li>\n</ul>",
+    "bodyHtml": "<h3>Added</h3>\n<ul>\n<li>Restored macOS Keychain session caching through the signed <code>vault-keychain-helper</code> with <code>Security.framework</code>, stdin only secret handling, signature verification, and no runtime compilation.</li>\n<li>Added Touch ID enrollment and unlock through <code>vault register</code>, with <code>vault unlock</code> fallback to the master password on every command when no valid session exists.</li>\n<li>Added <code>vault unlock --ttl &lt;duration&gt;</code> with default 15 minute idle timeout and 8 hour overall session lifetime.</li>\n<li>Added <code>vault lock</code> clearing the session and <code>vault lock --forget</code> clearing Touch ID enrollment and legacy master items.</li>\n<li>Added macOS helper build and packaging in release archives and installer.</li>\n<li>Added ADR-0010 and updated Keychain, security, and site documentation for the session model.</li>\n</ul>",
     "assets": [
       {
         "name": "blood-vault-darwin-arm64.tar.gz",
-        "size": 3868857,
-        "sha256": "d2d4ef891825e898c02da2db6368f4104ba32869c1ac25d5c641d1161c5b6baa",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.2/blood-vault-darwin-arm64.tar.gz"
+        "size": 3917116,
+        "sha256": "620034010cfbef42035cb9739c354e2acaec306aa0e7ca62cafda80250276cc0",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/blood-vault-darwin-arm64.tar.gz"
       },
       {
         "name": "blood-vault-linux-x86_64.tar.gz",
-        "size": 4032489,
-        "sha256": "9483cf19a9dbfaaa45ae401c88d23d0dfb14c57a6f87ecec192d1e01aee780f7",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.2/blood-vault-linux-x86_64.tar.gz"
+        "size": 4068927,
+        "sha256": "215802b3be9a4304a660967a7bea0fc95316328c4a65d7ff13221f10237b4de0",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/blood-vault-linux-x86_64.tar.gz"
       },
       {
         "name": "SHA256SUMS",
         "size": 196,
-        "sha256": "1b6c33f60b17017719c0244afa56852391972020c0e082d6c3cd5b87044485b6",
-        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.2/SHA256SUMS"
+        "sha256": "8da0fd78459e3e946b0d09e3eb193af93c658721276a12d965938e598a32d58f",
+        "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/SHA256SUMS"
       }
     ]
   },
   "releases": [
+    {
+      "tag": "v0.1.3",
+      "version": "0.1.3",
+      "name": "blood-vault v0.1.3",
+      "publishedAt": "2027-01-01T14:23:31Z",
+      "date": "2027-01-01",
+      "htmlUrl": "https://github.com/Akshay2642005/vault/releases/tag/v0.1.3",
+      "prerelease": false,
+      "bodyHtml": "<h3>Added</h3>\n<ul>\n<li>Restored macOS Keychain session caching through the signed <code>vault-keychain-helper</code> with <code>Security.framework</code>, stdin only secret handling, signature verification, and no runtime compilation.</li>\n<li>Added Touch ID enrollment and unlock through <code>vault register</code>, with <code>vault unlock</code> fallback to the master password on every command when no valid session exists.</li>\n<li>Added <code>vault unlock --ttl &lt;duration&gt;</code> with default 15 minute idle timeout and 8 hour overall session lifetime.</li>\n<li>Added <code>vault lock</code> clearing the session and <code>vault lock --forget</code> clearing Touch ID enrollment and legacy master items.</li>\n<li>Added macOS helper build and packaging in release archives and installer.</li>\n<li>Added ADR-0010 and updated Keychain, security, and site documentation for the session model.</li>\n</ul>",
+      "assets": [
+        {
+          "name": "blood-vault-darwin-arm64.tar.gz",
+          "size": 3917116,
+          "sha256": "620034010cfbef42035cb9739c354e2acaec306aa0e7ca62cafda80250276cc0",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/blood-vault-darwin-arm64.tar.gz"
+        },
+        {
+          "name": "blood-vault-linux-x86_64.tar.gz",
+          "size": 4068927,
+          "sha256": "215802b3be9a4304a660967a7bea0fc95316328c4a65d7ff13221f10237b4de0",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/blood-vault-linux-x86_64.tar.gz"
+        },
+        {
+          "name": "SHA256SUMS",
+          "size": 196,
+          "sha256": "8da0fd78459e3e946b0d09e3eb193af93c658721276a12d965938e598a32d58f",
+          "downloadUrl": "https://github.com/Akshay2642005/vault/releases/download/v0.1.3/SHA256SUMS"
+        }
+      ]
+    },
     {
       "tag": "v0.1.2",
       "version": "0.1.2",

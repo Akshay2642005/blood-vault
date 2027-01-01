@@ -16,34 +16,34 @@ export const kanbanColumns: KanbanColumn[] = [
   {
     id: "in-progress",
     title: "In progress",
-    note: "0.1.3 CLI daily driver · weeks 5–8",
+    note: "0.1.4 CLI daily driver · next",
     cards: [
       {
         title: "A real process wrapper",
         description:
           "Make vault run stream I/O, forward signals, scope injected keys with --only, mask child output, and accept safe secret inputs.",
-        meta: "MEM-01–06 · 0.1.3",
+        meta: "MEM-01–06 · 0.1.4",
         priority: "P0",
       },
       {
         title: "Transfer and metadata round trips",
         description:
           "Safe export and import quoting, deterministic transfer formats, atomic import, and formatting tests across env, JSON, and YAML.",
-        meta: "DAT-06 · 0.1.3",
+        meta: "DAT-06 · 0.1.4",
         priority: "P0",
       },
       {
         title: "CLI contract and script mode",
         description:
           "Single command table, JSON and error schema, global verbose and quiet flags, doctor and status, dynamic completion, and accessibility flags.",
-        meta: "DX-01–06 · 0.1.3",
+        meta: "DX-01–06 · 0.1.4",
         priority: "P0",
       },
       {
         title: "Release provenance and platform stance",
         description:
           "Artifact attestations, CycloneDX SBOM, checksum verification docs, and a verified Linux and macOS smoke matrix.",
-        meta: "SUP-03/09 · 0.1.3",
+        meta: "SUP-03/09 · 0.1.4",
         priority: "P0",
       },
     ],
@@ -86,8 +86,14 @@ export const kanbanColumns: KanbanColumn[] = [
   {
     id: "completed",
     title: "Completed",
-    note: "v0.1.2 shipped 2027-01-01; v0.1.1 shipped 2026-12-29; v0.1.0 shipped 2026-12-26",
+    note: "v0.1.3 shipped 2027-01-01; v0.1.2 shipped 2027-01-01; v0.1.1 shipped 2026-12-29; v0.1.0 shipped 2026-12-26",
     cards: [
+      {
+        title: "Keychain sessions and Touch ID",
+        description:
+          "Signed macOS helper for TTL Keychain sessions, Touch ID enrollment with register, unlock --ttl, lock, lock --forget, and password fallback.",
+        meta: "v0.1.3",
+      },
       {
         title: "Envelope v2 and verified reads",
         description:
