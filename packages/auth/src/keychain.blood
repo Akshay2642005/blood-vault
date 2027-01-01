@@ -11,8 +11,8 @@ pub fn keychain_disabled() -> bool needs { std.sys.Env } {
     env_enabled("VAULT_NO_KEYCHAIN")
 }
 
-pub fn touch_id_disabled() -> bool {
-    true
+pub fn touch_id_disabled() -> bool needs { std.sys.Env } {
+    env_enabled("VAULT_NO_TOUCH_ID")
 }
 
 pub fn master_service() -> str {
@@ -29,7 +29,7 @@ pub fn account_for(primary_path: str) -> str {
 
 priv fn run_security(args: Vec<str>) -> Option<std.sys.Output> needs { std.sys.Process } {
     let cmd = std.sys.command("/usr/bin/security")
-    cmd.args = args.clone()
+    cmd.args = args.clone().clone()
     let out = std.sys.Process.run_status(cmd) catch { _ => return .None }
     .Some(out)
 }
@@ -89,4 +89,99 @@ pub fn forget_master_key(primary_path: str) -> bool needs { std.sys.Process, std
 // The Touch ID helper is disabled. No source is compiled or executed from a user writable cache.
 pub fn touch_id_authenticate() -> bool {
     false
+}
+
+pub fn biometric_service() -> str {
+    "vault.biometric".clone()
+}
+
+priv fn helper_path() -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    if std.sys.Env.var("VAULT_KEYCHAIN_HELPER") is .Some(path) {
+        if path.len() > 0u64 { return .Some(path.clone()) }
+    }
+    let self_path = std.sys.Process.self_path() catch { _ => return .None }
+    let split = std.text.splitn(self_path.clone(), "/", 2u64)
+    let _ = split
+    let last = self_path.rfind("/") ?? return .None
+    let dir = self_path[0u64..last]
+    .Some("${dir}/vault-keychain-helper")
+}
+
+priv fn verify_helper(path: str) -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command("/usr/bin/codesign")
+    cmd.args = ["--verify".clone(), "--strict".clone(), path.clone()]
+    let out = std.sys.Process.run_status(cmd) catch { _ => return false }
+    match out.status {
+        .Code { code } => code == 0u8,
+        _ => false,
+    }
+}
+
+pub fn helper_available() -> bool needs { std.sys.Env, std.sys.Process } {
+    if keychain_disabled() { return false }
+    let path = helper_path() ?? return false
+    verify_helper(path)
+}
+
+priv fn helper_command(path: str, args: Vec<str>) -> std.sys.Command {
+    let cmd = std.sys.command(path.clone())
+    cmd.args = args.clone()
+    cmd
+}
+
+pub fn helper_put(service: str, account: str, value: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    if keychain_disabled() { return false }
+    let path = helper_path() ?? return false
+    if !verify_helper(path.clone()) { return false }
+    let cmd = helper_command(path, ["put".clone(), service.clone(), account.clone()])
+    let child = std.sys.spawn_stdin(cmd) catch { _ => return false }
+    let wrote = true
+    child.write_all(std.bytes.of_str(value.clone())) catch { _ => { wrote = false } }
+    if !wrote {
+        child.abort()
+        return false
+    }
+    child.close_stdin()
+    let output = child.close() catch { _ => return false }
+    match output.status {
+        .Code { code } => code == 0u8,
+        _ => false,
+    }
+}
+
+pub fn helper_get(service: str, account: str, biometric: bool, reason: str) -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    if keychain_disabled() { return .None }
+    let path = helper_path() ?? return .None
+    if !verify_helper(path.clone()) { return .None }
+    let args: Vec<str> = if biometric {
+        ["get-biometric".clone(), service.clone(), account.clone(), reason.clone()]
+    } else {
+        ["get".clone(), service.clone(), account.clone()]
+    }
+    let out = std.sys.Process.run_status(helper_command(path, args)) catch { _ => return .None }
+    match out.status {
+        .Code { code } => if code == 0u8 { .Some(out.stdout.clone()) } else { .None },
+        _ => .None,
+    }
+}
+
+pub fn helper_delete(service: str, account: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    if keychain_disabled() { return false }
+    let path = helper_path() ?? return false
+    if !verify_helper(path.clone()) { return false }
+    let out = std.sys.Process.run_status(helper_command(path, ["delete".clone(), service.clone(), account.clone()])) catch { _ => return false }
+    match out.status {
+        .Code { code } => code == 0u8,
+        _ => false,
+    }
+}
+
+pub fn helper_exists(service: str, account: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    if keychain_disabled() { return false }
+    let path = helper_path() ?? return false
+    let out = std.sys.Process.run_status(helper_command(path, ["exists".clone(), service.clone(), account.clone()])) catch { _ => return false }
+    match out.status {
+        .Code { code } => code == 0u8,
+        _ => false,
+    }
 }

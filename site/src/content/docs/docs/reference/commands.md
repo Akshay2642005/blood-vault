@@ -38,9 +38,9 @@ Short options supported by the parser are `-o` (`--output`), `-p` (`--project`),
 | Command | Aliases | Purpose |
 |---|---|---|
 | `init` | — | Initialize a new vault |
-| `unlock` | — | Verify the master password for this run only |
-| `lock` | — | Clear legacy Keychain items |
-| `register` | — | Disabled; session caching is off |
+| `unlock` | `--ttl <duration>` | Unlock with Touch ID or password and create a TTL session |
+| `lock` | `--forget` | Clear the active session, and with `--forget` clear Touch ID enrollment and legacy master items |
+| `register` | — | Enroll this vault for Touch ID unlock |
 | `meta` | — | Edit secret type, tags, notes, expiry, or rotation metadata without a value |
 | `set` | — | Create or update a secret |
 | `get` | — | Read a secret, masked by default |
@@ -91,7 +91,7 @@ Creates a new schema version 1 vault at the configured primary path.
 vault unlock
 ```
 
-- Prompts for the master password on a terminal, validates it, and prints `Password verified; session caching is disabled`.
+- Uses a valid session, otherwise Touch ID when enrolled, otherwise prompts for the master password and creates a TTL session. `--ttl` accepts `s`, `m`, `h`, or `d`.
 - Otherwise prompts for the master password with echo disabled, caches both keys, and prints `Vault unlocked`.
 - Takes no operands or options.
 
@@ -103,7 +103,7 @@ See [Unlock, lock & Keychain](/docs/guides/unlock-and-keychain).
 vault lock [--forget]
 ```
 
-- Deletes any legacy session item from the macOS Keychain without reading it.
+- Deletes the active session item; `--forget` also deletes Touch ID enrollment and legacy master items.
 - `--forget` also clears the cached master key.
 - Does not require or modify the vault database.
 - Prints `Vault locked`.
@@ -115,11 +115,11 @@ vault lock [--forget]
 vault register
 ```
 
-Disabled because Keychain session caching is off.
+Prompts for the master password and enrolls the vault DEK for Touch ID unlock.
 
 - Fails if the vault is not initialized.
 - Fails with `keychain is disabled; cannot register this vault` when `VAULT_NO_KEYCHAIN` is enabled.
-- Returns `session caching is disabled; run commands in a terminal to enter the master password`.
+- Requires the signed Keychain helper and an envelope v2 vault.
 - Prints `Vault registered on this machine`.
 
 ## set

@@ -70,7 +70,7 @@ pub fn early_exit(args: Vec<str>) -> Option<u8> needs { std.sys.Stdio, std.sys.E
         let a = args[i]
         if a == "--" { break }
         if a == "--version" || a == "-V" {
-            print_out("0.1.2\n")
+            print_out("0.1.3\n")
             return .Some(0u8)
         }
         if a == "--help" || a == "-h" {
@@ -410,7 +410,7 @@ priv fn run_dispatch(
         return 0u8
     }
     if globals.version {
-        print_out("0.1.2\n")
+        print_out("0.1.3\n")
         return 0u8
     }
     if tokens.len() == 0u64 {
@@ -461,7 +461,19 @@ priv fn run_dispatch(
 priv fn unlock_prompt(config: vault.config.Config) -> vault.store.Session needs {
     sql.Db, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt, std.sys.Clock, std.sys.Random, std.sys.Process,
 } fails { CliError } {
-    let _ = config
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    if vault.auth.session_load(primary_path.clone()) is .Some(record) {
+        let policy = vault.auth.record_policy(record.clone())
+        if vault.auth.session_is_valid(record.clone(), policy.clone()) {
+            let restored = vault.store.unlock_with_cached_key(record.key.clone(), record.vault_id.clone(), record.key_id.clone()) catch { _ => vault.store.Session { key: [] } }
+            if restored.key.len() == 32u64 {
+                let touched = vault.auth.touch_session(record.clone(), policy)
+                let _ = vault.auth.session_save(primary_path.clone(), touched)
+                return restored
+            }
+        }
+        let _ = vault.auth.session_delete(primary_path.clone())
+    }
     if !std.sys.Stdio.is_tty(0i32) {
         err_runtime<vault.store.Session>("vault is locked; run in a terminal to enter the master password")?
     }
@@ -471,6 +483,11 @@ priv fn unlock_prompt(config: vault.config.Config) -> vault.store.Session needs 
     let session = vault.store.unlock(password) catch {
         vault.store.StoreError.InvalidPassword => err_runtime<vault.store.Session>("invalid password")?,
         _ => err_runtime<vault.store.Session>("failed to unlock vault")?,
+    }
+    if session.envelope_version >= 2i64 && vault.keychain.helper_available() {
+        let policy = vault.auth.default_session_policy()
+        let record = vault.auth.session_record_for(session.key.clone(), session.vault_id.clone(), session.key_id.clone(), session.envelope_version, policy)
+        let _ = vault.auth.session_save(primary_path.clone(), record)
     }
     session
 }

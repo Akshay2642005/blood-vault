@@ -4,6 +4,18 @@ All notable changes to Vault are documented here. Releases are tagged, built in 
 
 ## [Unreleased]
 
+## [v0.1.3] - 2027-01-01
+
+### Added
+
+- Restored macOS Keychain session caching through the signed `vault-keychain-helper` with `Security.framework`, stdin only secret handling, signature verification, and no runtime compilation.
+- Added Touch ID enrollment and unlock through `vault register`, with `vault unlock` fallback to the master password on every command when no valid session exists.
+- Added `vault unlock --ttl <duration>` with default 15 minute idle timeout and 8 hour overall session lifetime.
+- Added `vault lock` clearing the session and `vault lock --forget` clearing Touch ID enrollment and legacy master items.
+- Added macOS helper build and packaging in release archives and installer.
+- Added ADR-0010 and updated Keychain, security, and site documentation for the session model.
+
+
 ## [v0.1.2] - 2027-01-01
 
 ### Security

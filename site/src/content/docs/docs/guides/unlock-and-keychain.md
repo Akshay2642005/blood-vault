@@ -1,94 +1,49 @@
 ---
 title: "Unlock, lock & Keychain"
-description: "Understand Vault unlock and lock behavior, disabled Keychain session caching, disabled Touch ID, legacy item cleanup, and environment flags."
+description: "Use Vault unlock, Touch ID enrollment, Keychain session caching, TTL sessions, lock, and lock --forget on macOS."
 ---
 
-Vault derives the encryption key from your master password and keeps it in process memory for one command only. Vault 0.1.x does not cache keys in the macOS Keychain and does not use Touch ID. This follows accepted ADR-0004.
+Vault derives the encryption key from your master password and keeps the master password and derived key out of the Keychain. On macOS, the signed `vault-keychain-helper` can cache a short lived session key and enroll Touch ID for unlock. Linux and builds without the signed helper always use the master password prompt on a terminal.
 
-## How unlocking works
+## Unlocking
 
-Every command that reads or changes vault data goes through the unlock flow:
+Every command that needs the vault key first looks for a valid session for the expanded primary vault path. If the session exists and is not expired, the command uses it and updates the last used time. Otherwise:
 
-1. If standard input is a terminal, ask for the master password with echo disabled.
-2. Derive the key with Argon2id and verify it against the stored auth hash in `vault_metadata`.
-3. If valid, run the command with the key in process memory only.
-4. If not valid, or standard input is not a terminal, fail with a clear runtime error and exit `1`.
+1. If Touch ID is enrolled and biometrics are available, Vault checks Touch ID through the signed helper.
+2. If Touch ID is unavailable, declined, or not enrolled, Vault prompts for the master password with echo disabled.
+3. On success, `vault unlock` creates a session. Other commands also create a default session on password unlock when the helper is available.
 
-Wrong passwords return `vault: invalid password` and leave the database unchanged. Vault never reads a password from a pipe, environment variable, or command argument.
+The master password always works on every command. Vault never reads a password from a pipe or environment variable.
 
-## Keychain session caching is disabled
-
-`packages/auth/src/keychain.blood` no longer reads or writes the old `vault.master` and `vault.session` Keychain items. Keys are never passed in argv and items are never created with `-A`.
-
-`vault lock` and `vault lock --forget` delete legacy Keychain items from older versions using `/usr/bin/security delete-generic-password`. They never read the secret back. Run `vault lock --forget` once after upgrading to remove old items.
-
-## Touch ID is disabled
-
-The Touch ID helper is disabled. Vault does not compile or run Swift code from `~/.cache/vault`, and Touch ID is not a security boundary.
-
-## `vault unlock` and `vault register`
+## Register for Touch ID
 
 ```sh
-vault unlock
 vault register
 ```
 
-`vault unlock` asks for the master password on a terminal, verifies it, and prints `Password verified; session caching is disabled`. It does not persist a session for later commands.
+`register` prompts for the master password, verifies the vault, and stores the vault DEK in the `vault.biometric` Keychain item. It does not store the master password or derived KEK. Touch ID is a convenience gate for unlock, not biometric encryption.
 
-`vault register` is disabled and returns `session caching is disabled; run commands in a terminal to enter the master password`.
+## Unlock and TTL
 
-## Lock and legacy cleanup
+```sh
+vault unlock
+vault unlock --ttl 30m
+vault unlock --ttl 2h
+```
+
+Default session policy is a 15 minute idle timeout and an 8 hour overall lifetime. `--ttl` accepts `s`, `m`, `h`, or `d` durations up to 7 days and sets the overall lifetime for that session.
+
+## Lock and forget
 
 ```sh
 vault lock
 vault lock --forget
 ```
 
-| Command | Effect |
-|---|---|
-| `vault lock` | Deletes any legacy `vault.session` Keychain item |
-| `vault lock --forget` | Deletes legacy `vault.session` and `vault.master` Keychain items |
+`vault lock` deletes the active `vault.session` item. `vault lock --forget` also deletes `vault.biometric`, legacy `vault.master`, and legacy session items. Locking does not modify the vault database.
 
-Locking does not modify the vault database. With `VAULT_NO_KEYCHAIN=1`, the lock commands skip Keychain cleanup and still print `Vault locked`.
+## Helper and verification
 
-## Environment flags for tests and automation
+The helper is built from `tools/keychain-helper/vault-keychain-helper.m`, signed, and installed beside `vault`. Before each use Vault runs `codesign --verify --strict`. Secrets pass to the helper only through standard input, never in argv. The helper never runs from `~/.cache` and Vault never compiles code at runtime.
 
-| Variable | Effect |
-|---|---|
-| `VAULT_NO_KEYCHAIN=1` | Skips legacy Keychain cleanup. All commands already prompt for the master password on a terminal. |
-| `VAULT_NO_TOUCH_ID=1` | Accepted for compatibility and has no effect because Touch ID is disabled. |
-
-Any non-empty value other than `0` enables these flags; unset or `0` leaves them off.
-
-```sh
-export VAULT_NO_KEYCHAIN=1
-export VAULT_NO_TOUCH_ID=1
-```
-
-For automation, allocate a terminal for commands that need the master password, or use `vault run` inside an existing terminal session.
-
-## Manual testing with a temporary vault
-
-```sh
-cat > /tmp/vault-test-config.yaml <<'YAML'
-storage:
-  primary:
-    type: sqlite
-    path: /tmp/vault-keychain-test.db
-  backup:
-    type: sqlite
-    path: /tmp/vault-keychain-test-backup.db
-YAML
-
-vault --config /tmp/vault-test-config.yaml init
-vault --config /tmp/vault-test-config.yaml unlock
-vault --config /tmp/vault-test-config.yaml lock --forget
-```
-
-No command writes to the login Keychain. `lock --forget` only removes legacy items for that path.
-
-## Security guidance
-
-- Any process that knows your master password or runs in a terminal you unlock can use it. Lock terminals when you step away.
-- Locking does not erase data from SQLite or backups.
-- Do not rely on Touch ID or the macOS Keychain as a security boundary for Vault 0.1.x.
+For local tests, set `VAULT_KEYCHAIN_HELPER=/path/to/vault-keychain-helper` to override the helper path. With no helper, Vault falls back to password prompts and session caching is unavailable.

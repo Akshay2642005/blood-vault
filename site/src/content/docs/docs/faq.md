@@ -87,7 +87,7 @@ Everything after `--` belongs to the child command, so Vault never parses child 
 
 ## How does `vault unlock` work, and why did it stop prompting for my password?
 
-Commands do not cache a session key. Vault 0.1.x disables Keychain caching and the Touch ID helper under ADR-0004, so every command that needs the vault key prompts for the master password on a terminal. `vault unlock` verifies the password for that run only. `vault lock` and `vault lock --forget` remove legacy Keychain items left by older versions.
+On macOS, a signed helper can cache a short lived session key in the login Keychain for a bounded TTL and Touch ID can unlock an enrolled vault. The master password is always the fallback and is never cached. Use `vault unlock --ttl 30m`, `vault lock`, and `vault lock --forget`. Linux prompts for the master password on every command.
 
 ## Does Vault work on Windows or Intel Macs?
 
@@ -95,7 +95,7 @@ Prebuilt releases cover `linux-x86_64` and `darwin-arm64` only. `install.sh` rej
 
 ## Why can't a locked vault prompt for a password in CI?
 
-Prompts require a terminal and never read passwords from standard input. In automation, run commands with a terminal allocated and enter the master password when prompted. Vault does not keep a session for later commands.
+Prompts require a terminal and never read passwords from standard input. On macOS with the signed helper, run `vault unlock --ttl 1h` once to create a session for later commands. Otherwise run each command with a terminal allocated and enter the master password when prompted.
 
 ## Is a backup encrypted? Is an export encrypted?
 

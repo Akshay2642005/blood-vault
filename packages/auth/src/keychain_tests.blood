@@ -10,5 +10,7 @@ test "keychain caching stays off and stores no key material" {
 
 test "touch id helper is disabled" {
     std.test.assert_eq("touch id refused", vault.keychain.touch_id_authenticate(), false)
-    std.test.assert_eq("touch id disabled", vault.keychain.touch_id_disabled(), true)
+    provide { std.sys.Env.Empty } {
+        std.test.assert_eq("touch id flag default off", vault.keychain.touch_id_disabled(), false)
+    }
 }

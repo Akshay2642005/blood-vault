@@ -10,6 +10,26 @@
       "sections": []
     },
     {
+      "tag": "v0.1.3",
+      "version": "0.1.3",
+      "date": "2027-01-01",
+      "label": "",
+      "summaryHtml": "",
+      "sections": [
+        {
+          "heading": "Added",
+          "itemsHtml": [
+            "Restored macOS Keychain session caching through the signed <code>vault-keychain-helper</code> with <code>Security.framework</code>, stdin only secret handling, signature verification, and no runtime compilation.",
+            "Added Touch ID enrollment and unlock through <code>vault register</code>, with <code>vault unlock</code> fallback to the master password on every command when no valid session exists.",
+            "Added <code>vault unlock --ttl &lt;duration&gt;</code> with default 15 minute idle timeout and 8 hour overall session lifetime.",
+            "Added <code>vault lock</code> clearing the session and <code>vault lock --forget</code> clearing Touch ID enrollment and legacy master items.",
+            "Added macOS helper build and packaging in release archives and installer.",
+            "Added ADR-0010 and updated Keychain, security, and site documentation for the session model."
+          ]
+        }
+      ]
+    },
+    {
       "tag": "v0.1.2",
       "version": "0.1.2",
       "date": "2027-01-01",

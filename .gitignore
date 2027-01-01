@@ -3,3 +3,4 @@
 .env
 *.db-wal
 *.db-shm
+/vault-keychain-helper

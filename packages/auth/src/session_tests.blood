@@ -173,3 +173,32 @@ test "in memory session cache stores loads and clears values" {
         std.test.assert_eq("biometric refused in memory", false, vault.auth.SessionCache.biometric_confirm("unlock".clone()))
     }
 }
+
+test "duration parser accepts bounded durations" {
+    std.test.assert_eq("seconds", vault.auth.parse_duration("45s"), Option.Some(45u64))
+    std.test.assert_eq("minutes", vault.auth.parse_duration("15m"), Option.Some(900u64))
+    std.test.assert_eq("hours", vault.auth.parse_duration("8h"), Option.Some(28800u64))
+    std.test.assert_eq("days", vault.auth.parse_duration("1d"), Option.Some(86400u64))
+    std.test.assert_eq("zero rejected", vault.auth.parse_duration("0m"), Option.None)
+    std.test.assert_eq("invalid unit", vault.auth.parse_duration("10x"), Option.None)
+    std.test.assert_eq("too large", vault.auth.parse_duration("8d"), Option.None)
+}
+
+test "session record JSON round trips with key and metadata" {
+    provide { std.sys.Clock.Test } {
+        let policy = vault.auth.SessionPolicy { idle_seconds: 900u64, overall_seconds: 3600u64, remember_master: false }
+        let key: Vec<u8> = []
+        let i = 0u8
+        while i < 32u8 {
+            key.push(i)
+            i += 1u8
+        }
+        let record = vault.auth.session_record_for(key, "vault-id".clone(), "key-id".clone(), 2i64, policy)
+        let text = vault.auth.encode_session_record(record.clone())
+        let decoded = vault.auth.decode_session_record(text) ?? vault.auth.SessionRecord { key: [], created_at: 0u64, last_used_at: 0u64, expires_at: 0u64, remember_master: false }
+        std.test.assert_eq("decoded key", record.key.clone(), decoded.key)
+        std.test.assert_eq("decoded vault id", "vault-id".clone(), decoded.vault_id.clone())
+        std.test.assert_eq("decoded key id", "key-id".clone(), decoded.key_id.clone())
+        std.test.assert_eq("decoded expiry", record.expires_at, decoded.expires_at)
+    }
+}

@@ -1,6 +1,6 @@
 ---
 title: "Security model"
-description: "Understand what Vault protects: AES-256-GCM encryption at rest, Argon2id keys, masked output, sanitized terminal text, disabled Keychain caching, and its limits."
+description: "Understand what Vault protects: AES-256-GCM encryption at rest, Argon2id keys, masked output, sanitized terminal text, Keychain session caching, and its limits."
 ---
 
 Vault is a local developer secrets manager. It protects secrets at rest in one SQLite file and reduces accidental disclosure in terminal output. It is **not** a production security boundary, and its crypto libraries are not audited.
@@ -22,7 +22,7 @@ Vault 0.1.2 is pre-alpha. Blood and its official crypto and SQLite libraries are
 
 ## What Vault does not protect
 
-- **Compromised same-user processes:** Vault does not cache a session key. Any process that can run Vault in a terminal you control can prompt for the password, and `vault run` exposes secrets in the child process environment.
+- **Compromised same-user processes:** a valid Keychain session lets commands run without the password until TTL expiry or lock. `vault run` also exposes secrets in the child process environment.
 - **Memory inspection or malware:** Vault does not defend against a compromised OS, debugger, keylogger, or malicious process running as your user.
 - **Weak master passwords:** offline guessing against the SQLite file depends on password strength. Argon2id slows guesses, but there is no recovery key or rate limiting on a copied database.
 - **Lost passwords:** Vault has no recovery mechanism. Without the master password, encrypted values and backups cannot be recovered.
@@ -86,14 +86,15 @@ Errors print `vault: <message>` to standard error. No error, verbose, or debug l
 
 ## Keychain and session caching
 
-Session caching is disabled under ADR-0004:
+On macOS with the signed helper:
 
-- Vault never reads or writes `vault.master` or `vault.session` Keychain items.
-- Legacy items are deleted by `vault lock` and `vault lock --forget` with `delete-generic-password` without reading them or passing a secret in argv.
-- No key material is passed in command arguments.
-- Touch ID is disabled. Vault does not compile or execute a helper from `~/.cache/vault`.
-- Every command that needs the vault key prompts for the master password on a terminal and keeps the key in process memory for that command only.
-- `VAULT_NO_KEYCHAIN=1` skips legacy Keychain cleanup. `VAULT_NO_TOUCH_ID=1` is accepted for compatibility and has no effect.
+- `vault.biometric` stores the vault DEK for Touch ID enrollment through `vault register`.
+- `vault.session` stores a short lived session record with created, last used, idle, and overall expiry times and the session key.
+- The derived master key and master password are never stored.
+- Secret material goes to the helper only through standard input, never in argv. The helper is signature verified with `codesign --verify --strict` and never runs from `~/.cache`.
+- Touch ID is a convenience gate, not biometric encryption or a hardware key boundary. Missing biometrics, helper failure, or expiry falls back to the master password.
+- `vault lock` deletes the session. `vault lock --forget` deletes the biometric item and legacy master items too.
+- Linux and builds without the helper prompt for the master password on a terminal.
 
 ## `vault run` environment exposure
 

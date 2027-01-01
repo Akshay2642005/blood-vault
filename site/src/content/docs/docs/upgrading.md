@@ -58,13 +58,7 @@ If a database has `vault_metadata.version` greater than `1`, Blood refuses to us
 
 ## Keychain unlock after upgrade
 
-The Blood version does not cache keys in the macOS Keychain and does not use Touch ID. Run `vault lock --forget` once to remove legacy Keychain items left by older builds:
-
-```sh
-vault lock --forget
-```
-
-Commands prompt for the master password on a terminal. The database format and master password do not change. Export `VAULT_NO_KEYCHAIN=1` to skip legacy cleanup in tests and automation.
+The Blood version uses a signed Keychain helper for TTL sessions and Touch ID unlock while keeping the master password as fallback. Run `vault register` after upgrading to enroll Touch ID and `vault unlock --ttl 1h` to create a session. The database format and master password do not change for envelope v1 vaults, though session caching requires upgrading to envelope v2 with `vault upgrade --apply`.
 
 ## Rollback
 
