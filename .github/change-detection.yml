@@ -41,6 +41,7 @@ components:
       - "migrations/**"
       - "install.sh"
       - "scripts/**"
+      - "tools/**"
     stack: blood
     owner: "@Akshay2642005"
     deployable: true
