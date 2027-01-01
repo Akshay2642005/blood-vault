@@ -9,7 +9,7 @@
 set -euo pipefail
 
 BIN="${1:-./vault}"
-EXPECTED_VERSION="${EXPECTED_VERSION:-0.1.1}"
+EXPECTED_VERSION="${EXPECTED_VERSION:-0.1.2}"
 
 if [ ! -x "$BIN" ]; then
   echo "::error::binary not found or not executable: $BIN" >&2

@@ -69,3 +69,63 @@ test "sorts strings" {
     std.test.assert_eq("first", sorted[0], "alpha")
     std.test.assert_eq("last", sorted[2], "gamma")
 }
+
+test "parses secret references with aliases and trimmed project" {
+    let parsed = vault.domain.parse_secret_ref(" myapp / dev /API_KEY")
+    assert parsed.is_some()
+    if parsed is .Some(secret_ref) {
+        std.test.assert_eq("project", secret_ref.project, "myapp")
+        std.test.assert_eq("environment", secret_ref.environment, "development")
+        std.test.assert_eq("key", secret_ref.key, "API_KEY")
+        assert vault.domain.validate_secret_ref(secret_ref)
+    }
+    let stage = vault.domain.parse_secret_ref("app/stage/KEY")
+    assert stage.is_some()
+    if stage is .Some(secret_ref) {
+        std.test.assert_eq("stage", secret_ref.environment, "staging")
+    }
+    let prod = vault.domain.parse_secret_ref("app/prod/KEY")
+    assert prod.is_some()
+    if prod is .Some(secret_ref) {
+        std.test.assert_eq("prod", secret_ref.environment, "production")
+    }
+}
+
+test "rejects invalid secret references" {
+    assert vault.domain.parse_secret_ref("app/dev").is_none()
+    assert vault.domain.parse_secret_ref("app/dev/KEY/extra").is_none()
+    assert vault.domain.parse_secret_ref("app/dev/").is_none()
+    assert vault.domain.parse_secret_ref("/dev/KEY").is_none()
+    assert vault.domain.parse_secret_ref("app//KEY").is_none()
+    assert vault.domain.parse_secret_ref("app/dev/BAD=KEY").is_none()
+    assert vault.domain.parse_secret_ref("bad name/dev/KEY").is_none()
+    assert vault.domain.parse_secret_ref("").is_none()
+}
+
+test "parses environment references" {
+    let parsed = vault.domain.parse_env_ref(" myapp / prod ")
+    assert parsed.is_some()
+    if parsed is .Some(env_ref) {
+        std.test.assert_eq("project", env_ref.project, "myapp")
+        std.test.assert_eq("environment", env_ref.environment, "production")
+        assert vault.domain.validate_env_ref(env_ref)
+    }
+    assert vault.domain.parse_env_ref("myapp").is_none()
+    assert vault.domain.parse_env_ref("myapp/dev/extra").is_none()
+    assert vault.domain.parse_env_ref("myapp/").is_none()
+    assert vault.domain.parse_env_ref("/dev").is_none()
+}
+
+test "roundtrips reference paths" {
+    let secret = vault.domain.SecretRef {
+        project: " myapp ".clone(),
+        environment: "dev".clone(),
+        key: "API_KEY".clone(),
+    }
+    std.test.assert_eq("secret path", vault.domain.secret_ref_path(secret), "myapp/development/API_KEY")
+    let env = vault.domain.EnvRef {
+        project: " myapp ".clone(),
+        environment: "stage".clone(),
+    }
+    std.test.assert_eq("env path", vault.domain.env_ref_path(env), "myapp/staging")
+}

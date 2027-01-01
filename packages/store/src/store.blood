@@ -16,6 +16,9 @@ pub enum StoreError {
 @derive(std.Eq, std.Show)
 pub struct Session {
     pub key: Vec<u8>,
+    pub vault_id: str = "",
+    pub key_id: str = "",
+    pub envelope_version: i64 = 1,
 }
 
 @derive(std.Eq, std.Show, sql.Row)
@@ -25,6 +28,11 @@ pub struct MetaRow {
     pub auth_hash: str,
     pub created_at: str,
     pub updated_at: str,
+    pub kdf_descriptor: Option<str>,
+    pub wrapped_dek: Option<str>,
+    pub key_id: Option<str>,
+    pub vault_id: Option<str>,
+    pub envelope_version: i64,
 }
 
 @derive(std.Eq, std.Show, sql.Row)
@@ -83,6 +91,9 @@ pub struct VersionRow {
     pub created_at: str,
     pub created_by: str,
     pub checksum: str,
+    pub project_id: str,
+    pub environment: str,
+    pub secret_key: str,
 }
 
 @derive(std.Eq, std.Show, sql.Row)

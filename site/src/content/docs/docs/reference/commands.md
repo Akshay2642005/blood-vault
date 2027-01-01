@@ -3,7 +3,7 @@ title: "Command reference"
 description: "Reference for every Vault command, global option, alias, syntax form, exit code, and masking rule, verified against the CLI implementation and help text."
 ---
 
-This page documents the full Vault 0.1.1 command surface, checked against `packages/ui/src/help.blood`, `packages/cli/src/cli.blood`, and command handlers in `packages/cli/src/commands.blood`.
+This page documents the full Vault 0.1.2 command surface, checked against `packages/ui/src/help.blood`, `packages/cli/src/cli.blood`, and command handlers in `packages/cli/src/commands.blood`.
 
 ## Synopsis
 
@@ -23,7 +23,7 @@ Global options are accepted before or after the command name, before `--`. Both 
 | `--color <auto\|always\|never>` | Color mode. `auto` uses color only when standard output is a terminal and `NO_COLOR` is absent. Invalid value exits `2`. |
 | `--no-color` | Disables color. Overrides color mode. |
 | `--help`, `-h` | Prints top-level help to standard output and exits `0` before loading config or opening a vault. |
-| `--version`, `-V` | Prints `0.1.1` and exits `0` before loading config or opening a vault. |
+| `--version`, `-V` | Prints `0.1.2` and exits `0` before loading config or opening a vault. |
 
 Short options supported by the parser are `-o` (`--output`), `-p` (`--project`), `-v`, `-h`, and `-V`. Short option bundles such as `-vh` are not supported. Repeated single-value options keep the last value; repeated boolean flags stay true; repeated `--tags` accumulate.
 
@@ -41,6 +41,7 @@ Short options supported by the parser are `-o` (`--output`), `-p` (`--project`),
 | `unlock` | — | Verify the master password for this run only |
 | `lock` | — | Clear legacy Keychain items |
 | `register` | — | Disabled; session caching is off |
+| `meta` | — | Edit secret type, tags, notes, expiry, or rotation metadata without a value |
 | `set` | — | Create or update a secret |
 | `get` | — | Read a secret, masked by default |
 | `list` | `ls` | List projects, environments, or secrets |
@@ -54,6 +55,7 @@ Short options supported by the parser are `-o` (`--output`), `-p` (`--project`),
 | `search` | `find` | Search secret metadata |
 | `show` | — | Show a local metadata dashboard |
 | `diff` | — | Compare secret metadata between environments |
+| `upgrade` | `--check`, `--apply` | Check or explicitly upgrade vault envelope format |
 | `backup` | — | Make a consistent local SQLite backup |
 | `restore` | — | Restore from a backup file |
 | `completion` | — | Print a shell completion script |
@@ -247,7 +249,7 @@ Shows secret version history, newest first.
 
 ```sh
 vault version myapp/dev/API_KEY
-vault --version   # prints 0.1.1
+vault --version   # prints 0.1.2
 ```
 
 ## rotate

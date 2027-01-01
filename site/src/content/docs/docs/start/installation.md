@@ -30,16 +30,16 @@ curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh
 Pin a specific release:
 
 ```sh
-curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version 0.1.1
+curl -fsSL https://blood-vault.pages.dev/install | sh -s -- --version 0.1.2
 ```
 
 or with the environment variable:
 
 ```sh
-curl -fsSL https://blood-vault.pages.dev/install | VAULT_VERSION=0.1.1 sh
+curl -fsSL https://blood-vault.pages.dev/install | VAULT_VERSION=0.1.2 sh
 ```
 
-Release `v0.1.1` is published at <https://github.com/Akshay2642005/vault/releases/tag/v0.1.1> with these assets:
+Release `v0.1.2` is published at <https://github.com/Akshay2642005/vault/releases/tag/v0.1.2> with these assets:
 
 | Asset | Platform |
 |---|---|
@@ -70,7 +70,7 @@ vault --version
 vault --help
 ```
 
-`vault --version` prints `0.1.1` for this release without opening a vault.
+`vault --version` prints `0.1.2` for this release without opening a vault.
 
 ## Installer options and environment
 

@@ -113,3 +113,239 @@ test "random token uses padded standard base64" {
         std.test.assert_eq("token byte length", 8u64, decoded.len())
     }
 }
+
+priv fn flip_first_base64(text: str) -> str {
+    let raw = std.enc.base64_decode_vec(std.bytes.of_str(text.clone()), .Standard) catch {
+        _ => return "invalid".clone(),
+    }
+    let flipped = std.bytes.Bytes.new()
+    let index = 0u64
+    for byte_value in raw {
+        if index == 0u64 {
+            flipped.push_byte(byte_value ^ 1u8)
+        } else {
+            flipped.push_byte(byte_value)
+        }
+        index += 1u64
+    }
+    std.enc.base64_str(flipped.view_of(), .Standard)
+}
+
+priv fn decrypt_rejects(
+    env: vault.crypto.EnvelopeV2,
+    dek: [u8],
+    aad: [u8],
+    want: vault.crypto.CryptoError,
+) -> bool {
+    let plaintext = vault.crypto.decrypt_envelope_v2(env, dek, aad) catch {
+        caught => return caught == want,
+    }
+    let _ = plaintext
+    false
+}
+
+test "default kdf descriptor round trips and matches v1 derivation" {
+    provide { std.sys.Random.Fixed } {
+        let salt = std.enc.base64_decode_vec(
+            std.bytes.of_str("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="),
+            .Standard,
+        )?
+        let descriptor = vault.crypto.default_kdf_descriptor()
+        std.test.assert_eq("kdf id", descriptor.kdf_id, "argon2id-v1")
+        std.test.assert_eq("argon2 version", descriptor.argon2_version, 19u32)
+        std.test.assert_eq("m_kib", descriptor.m_kib, 65536u32)
+        std.test.assert_eq("t", descriptor.t, 3u32)
+        std.test.assert_eq("p", descriptor.p, 4u32)
+        std.test.assert_eq("salt length", descriptor.salt_len, 32u32)
+        std.test.assert_eq("tag length", descriptor.tag_len, 32u32)
+        std.test.assert_eq("calibrated at", descriptor.calibrated_at, "")
+        let expected = vault.crypto.derive_key("VaultFixture1!", salt)?
+        let from_descriptor = vault.crypto.derive_key_with_descriptor(
+            "VaultFixture1!",
+            salt,
+            descriptor.clone(),
+        )?
+        std.test.assert_eq("descriptor derivation matches v1", expected, from_descriptor)
+        let encoded = vault.crypto.kdf_descriptor_to_string(descriptor.clone())
+        let parsed = vault.crypto.parse_kdf_descriptor(encoded)
+        assert parsed.is_some()
+        if parsed is .Some(round_trip) {
+            assert round_trip == descriptor
+        }
+        assert vault.crypto.parse_kdf_descriptor("{not-json").is_none()
+    }
+}
+
+test "envelope v2 round trips json and derives fresh nonces" {
+    provide { std.sys.Random.Live } {
+        let dek = std.enc.base64_decode_vec(
+            std.bytes.of_str("FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA="),
+            .Standard,
+        )?
+        let aad = vault.crypto.envelope_v2_aad(
+            "vault-1".clone(),
+            "secret-value".clone(),
+            "app".clone(),
+            "production".clone(),
+            "API_KEY".clone(),
+            3u64,
+            "2".clone(),
+            1u64,
+        )
+        let plaintext = std.bytes.of_str("v2 secret: café ✓")
+        let env = vault.crypto.encrypt_envelope_v2(
+            plaintext.clone(),
+            dek,
+            aad,
+            "key-1".clone(),
+        )?
+        assert env.version == "2"
+        assert env.key_id == "key-1"
+        assert env.alg_id == "aes-256-gcm"
+        let nonce = std.enc.base64_decode_vec(std.bytes.of_str(env.nonce.clone()), .Standard)?
+        std.test.assert_eq("nonce length", nonce.len(), 12u64)
+        let tag = std.enc.base64_decode_vec(std.bytes.of_str(env.tag.clone()), .Standard)?
+        std.test.assert_eq("tag length", tag.len(), 16u64)
+        let encoded = vault.crypto.encode_envelope_v2(env.clone())
+        let decoded = vault.crypto.decode_envelope_v2(encoded)
+        assert decoded.is_some()
+        if decoded is .Some(parsed) {
+            assert parsed == env
+            let opened = vault.crypto.decrypt_envelope_v2(parsed, dek, aad)?
+            std.test.assert_eq("v2 round trip", plaintext, opened)
+        }
+        let second = vault.crypto.encrypt_envelope_v2(
+            plaintext.clone(),
+            dek,
+            aad,
+            "key-1".clone(),
+        )?
+        assert env.nonce != second.nonce
+        assert env.ciphertext != second.ciphertext
+        assert vault.crypto.decode_envelope_v2("not json").is_none()
+    }
+}
+
+test "envelope v2 rejects tampering and context swaps" {
+    provide { std.sys.Random.Fixed } {
+        let dek = std.enc.base64_decode_vec(
+            std.bytes.of_str("FXnJSPZT+f5DYGczeTH3Ls0lFGGVyP9o9prc65DiVJA="),
+            .Standard,
+        )?
+        let aad = vault.crypto.envelope_v2_aad(
+            "vault-1".clone(),
+            "secret-value".clone(),
+            "app".clone(),
+            "production".clone(),
+            "API_KEY".clone(),
+            3u64,
+            "2".clone(),
+            1u64,
+        )
+        let wrong_aad = vault.crypto.envelope_v2_aad(
+            "vault-1".clone(),
+            "secret-value".clone(),
+            "app".clone(),
+            "staging".clone(),
+            "API_KEY".clone(),
+            3u64,
+            "2".clone(),
+            1u64,
+        )
+        assert vault.crypto.build_aad(["a".clone(), "bc".clone()]) != vault.crypto.build_aad(["ab".clone(), "c".clone()])
+        let plaintext = std.bytes.of_str("bound v2 secret")
+        let env = vault.crypto.encrypt_envelope_v2(
+            plaintext.clone(),
+            dek,
+            aad,
+            "key-1".clone(),
+        )?
+        let bad_nonce = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: flip_first_base64(env.nonce.clone()),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag.clone(),
+        }
+        assert decrypt_rejects(bad_nonce, dek, aad, vault.crypto.CryptoError.DecryptFailed)
+        let bad_ciphertext = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: flip_first_base64(env.ciphertext.clone()),
+            tag: env.tag.clone(),
+        }
+        assert decrypt_rejects(bad_ciphertext, dek, aad, vault.crypto.CryptoError.DecryptFailed)
+        let bad_tag = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: flip_first_base64(env.tag.clone()),
+        }
+        assert decrypt_rejects(bad_tag, dek, aad, vault.crypto.CryptoError.DecryptFailed)
+        assert decrypt_rejects(env.clone(), dek, wrong_aad, vault.crypto.CryptoError.DecryptFailed)
+        let wrong_key = std.enc.hex_decode_vec(
+            "0000000000000000000000000000000000000000000000000000000000000000",
+        )?
+        assert decrypt_rejects(env.clone(), wrong_key, aad, vault.crypto.CryptoError.DecryptFailed)
+        let malformed = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: "not-base64!".clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag.clone(),
+        }
+        assert decrypt_rejects(malformed, dek, aad, vault.crypto.CryptoError.InvalidBase64)
+        let unpadded_tag = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag[0u64..env.tag.len() - 2u64].clone(),
+        }
+        assert decrypt_rejects(unpadded_tag, dek, aad, vault.crypto.CryptoError.InvalidBase64)
+        let truncated_tag = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: "".clone(),
+        }
+        assert decrypt_rejects(truncated_tag, dek, aad, vault.crypto.CryptoError.InvalidEnvelope)
+        let wrong_version = vault.crypto.EnvelopeV2 {
+            version: "1".clone(),
+            key_id: env.key_id.clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag.clone(),
+        }
+        assert decrypt_rejects(wrong_version, dek, aad, vault.crypto.CryptoError.UnsupportedVersion)
+        let wrong_alg = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: env.key_id.clone(),
+            alg_id: "aes-128-gcm".clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag.clone(),
+        }
+        assert decrypt_rejects(wrong_alg, dek, aad, vault.crypto.CryptoError.InvalidEnvelope)
+        let other_key_id = vault.crypto.EnvelopeV2 {
+            version: env.version.clone(),
+            key_id: "key-2".clone(),
+            alg_id: env.alg_id.clone(),
+            nonce: env.nonce.clone(),
+            ciphertext: env.ciphertext.clone(),
+            tag: env.tag.clone(),
+        }
+        let opened = vault.crypto.decrypt_envelope_v2(other_key_id, dek, aad)?
+        std.test.assert_eq("key id binding is store responsibility", plaintext, opened)
+    }
+}

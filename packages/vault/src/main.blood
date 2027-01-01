@@ -1,7 +1,7 @@
 namespace vault
 
 pub fn version() -> str {
-    "0.1.1".clone()
+    "0.1.2".clone()
 }
 
 priv fn resolve_migrations_dir() -> str needs { std.sys.Env, std.sys.Fs } {
@@ -35,6 +35,30 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Tty,
     if kind != "sqlite" {
         std.sys.Stdio.eprintln("vault: only local SQLite storage is supported")
         return 1u8
+    }
+    if vault.cli.is_offline_command(args.clone()) {
+        let offline_code = try {
+            provide {
+                std.sys.Clock.Live,
+                std.sys.Random.Live,
+                std.sys.SystemFs,
+                std.sys.SystemEnv,
+                std.sys.SystemStdio,
+                std.sys.Tty.Live,
+                std.sys.SystemProcess,
+                sql.sqlite.Memory,
+                vault.auth.PasswordPrompt.Live,
+                std.tasks.PoolTasks,
+            } {
+                vault.cli.dispatch(args.clone(), cfg.clone())
+            }
+        } catch {
+            _ => {
+                std.sys.Stdio.eprintln("vault: failed to run command")
+                1u8
+            },
+        }
+        return offline_code
     }
     let migrations_dir = resolve_migrations_dir()
     if !vault.sqlite.prepare_primary_file(primary_path.clone()) {

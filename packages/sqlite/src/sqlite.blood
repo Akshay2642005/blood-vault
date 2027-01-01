@@ -4,6 +4,7 @@ namespace vault.sqlite
 pub enum VaultFileError {
     ForceRequired,
     InvalidBackup,
+    IntegrityFailed,
     MissingBackup,
     MissingPrimary,
     SymlinkPath,
@@ -112,8 +113,29 @@ pub fn backup_to(
     destination: str,
 ) needs { std.sys.Fs, sql.Db } fails { sql.Error, std.sys.IoError, VaultFileError } {
     sql.exec_script("PRAGMA wal_checkpoint(TRUNCATE)")?
-    let bytes = std.sys.Fs.read(primary_path)?
+    let integrity = sql.scalar<str>("PRAGMA integrity_check", [])?
+    if integrity != "ok" {
+        fail VaultFileError.IntegrityFailed
+    }
+    let bytes = std.sys.Fs.read(primary_path) catch { _ => fail VaultFileError.Io }
     write_private_file(destination.clone(), bytes)?
+}
+
+pub fn backup_size(path: str) -> u64 needs { std.sys.Fs } {
+    let st = std.sys.Fs.stat(path.clone()) catch { _ => return 0u64 }
+    st.len
+}
+
+priv fn remove_sidecars(primary_path: str) needs { std.sys.Fs } fails { VaultFileError } {
+    let suffixes = ["-wal".clone(), "-shm".clone(), "-journal".clone()]
+    for suffix in suffixes {
+        let path = "${primary_path}${suffix}"
+        let exists = std.sys.Fs.exists(path.clone()) catch { _ => false }
+        if exists {
+            if is_symlink(path.clone()) { fail VaultFileError.SymlinkPath }
+            std.sys.Fs.remove(path.clone()) catch { _ => fail VaultFileError.Io }
+        }
+    }
 }
 
 pub fn restore_files(
@@ -122,6 +144,8 @@ pub fn restore_files(
     force: bool,
 ) needs { std.sys.Fs } fails { std.sys.IoError, VaultFileError } {
     if !force { fail VaultFileError.ForceRequired }
+    if is_symlink(backup_path.clone()) { fail VaultFileError.SymlinkPath }
+    if is_symlink(primary_path.clone()) { fail VaultFileError.SymlinkPath }
     if !(std.sys.Fs.exists(backup_path) catch { _ => false }) {
         fail VaultFileError.MissingBackup
     }
@@ -136,4 +160,5 @@ pub fn restore_files(
         write_private_file(pre, old) catch { _ => fail VaultFileError.Io }
     }
     write_private_file(primary_path, backup) catch { _ => fail VaultFileError.Io }
+    remove_sidecars(primary_path)?
 }

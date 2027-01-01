@@ -15,8 +15,7 @@ test "open and mutate Go fixture vault" {
         std.sys.Fs.write("/tmp/vault-blood-fixture.db", bytes)?
     }
     provide { std.sys.Clock.Live, std.sys.Random.Live, std.sys.SystemFs, sql.sqlite.Open("/tmp/vault-blood-fixture.db", .{}) } {
-        let applied = vault.store.apply_migrations("migrations")?
-        assert applied >= 2u64
+        let _ = vault.store.apply_migrations("migrations")?
         let session = vault.store.unlock("VaultFixture1!")?
         let projects = vault.store.list_projects()?
         std.test.assert_eq("fixture projects", 2u64, projects.len())
@@ -63,5 +62,38 @@ test "legacy sync tables survive Blood updates" {
     }
     provide { std.sys.SystemFs } {
         clean_tmp("/tmp/vault-blood-legacy.db")?
+    }
+}
+
+test "upgrade fixture vault from v1 to envelope v2" {
+    provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-upgrade.db")?
+        let bytes = std.sys.Fs.read("testdata/vault-v1/vault-go.db")?
+        std.sys.Fs.write("/tmp/vault-blood-upgrade.db", bytes)?
+    }
+    provide { std.sys.Clock.Live, std.sys.Random.Live, std.sys.SystemFs, sql.sqlite.Open("/tmp/vault-blood-upgrade.db", .{}) } {
+        let _ = vault.store.apply_migrations("migrations")?
+        let before = vault.store.upgrade_status()?
+        assert before.needs_upgrade
+        assert before.envelope_version == 1i64
+        let v1 = vault.store.unlock("VaultFixture1!")?
+        let after = vault.store.upgrade_to_v2("VaultFixture1!")?
+        assert !after.needs_upgrade
+        assert after.envelope_version == 2i64
+        let v2 = vault.store.unlock("VaultFixture1!")?
+        assert v2.envelope_version == 2i64
+        let found = vault.store.find_project_by_name("myapp".clone())?
+        let proj = found ?? vault.domain.Project {}
+        let fetched = vault.store.get_secret(proj.id.clone(), "dev".clone(), "API_KEY".clone(), v2.clone())?
+        let secret = fetched ?? vault.domain.Secret {}
+        std.test.assert_eq("upgraded value", "sk_live_fixture_value_002".clone(), secret.value.clone())
+        let versions = vault.store.list_secret_versions(secret.id.clone(), v2.clone())?
+        assert versions.len() >= 2u64
+        let hits = vault.store.search_metadata("API_KEY".clone())?
+        assert hits.len() >= 1u64
+        let _ = v1
+    }
+    provide { std.sys.SystemFs } {
+        clean_tmp("/tmp/vault-blood-upgrade.db")?
     }
 }

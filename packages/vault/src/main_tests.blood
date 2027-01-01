@@ -1,5 +1,5 @@
-test "version is 0.1.1" {
-    std.test.assert_eq("version", "0.1.1".clone(), vault.version())
+test "version is 0.1.2" {
+    std.test.assert_eq("version", "0.1.2".clone(), vault.version())
 }
 
 

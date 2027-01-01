@@ -73,6 +73,8 @@ Environment aliases normalize \`dev\` to \`development\`, \`stage\` to \`staging
 - \`show [project]\` — local dashboard
 - \`diff <project>/<env1> <env2>\` — compare secret metadata
 - \`backup [-o <file|dir>]\` — consistent local SQLite backup
+- \`meta <project>/<env>/<key>\` — edit secret metadata without a value
+- \`upgrade --check | --apply\` — inspect or apply explicit format upgrade
 - \`restore <file> --force\` — restore from backup
 - \`completion <shell>\` — bash, zsh, fish, powershell
 - \`help\` — help

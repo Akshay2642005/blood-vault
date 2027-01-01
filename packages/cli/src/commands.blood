@@ -22,6 +22,41 @@ priv fn handle_init(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     0u8
 }
 
+
+priv fn handle_meta(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
+} fails { CliError } {
+    let p = parse_command(rest, [
+        value_spec("--type"), value_spec("--tags"), value_spec("--expires-in"),
+        value_spec("--rotate-after"), value_spec("--notes"), bool_spec("--clear-expires"),
+        bool_spec("--clear-rotate"),
+    ])?
+    if p.trailing.len() > 0u64 || p.pos.len() != 1u64 {
+        err_usage<()>("usage: vault meta <project>/<environment>/<key> [--type T] [--tags a,b] [--notes text] [--expires-in D] [--rotate-after D] [--clear-expires] [--clear-rotate]")?
+    }
+    let parts = split_path(p.pos[0u64].clone())
+    if parts.len() != 3u64 { err_usage<()>("secret path must be <project>/<environment>/<key>")? }
+    let project_name = parts[0u64].clone()
+    let env_name = vault.domain.normalize_environment(parts[1u64].clone())
+    let secret_key = parts[2u64].clone()
+    let stype = opt_one(p.clone(), "--type")
+    let tags_opt: Option<Vec<str>> = if opt_one(p.clone(), "--tags") is .Some(_) { .Some(parse_tags(p.clone())) } else { .None }
+    let notes = opt_one(p.clone(), "--notes")
+    let expires: Option<str> = if opt_one(p.clone(), "--expires-in") is .Some(spec) { .Some(timestamp_after(spec, "expires-in")?) } else { .None }
+    let rotate: Option<str> = if opt_one(p.clone(), "--rotate-after") is .Some(spec) { .Some(timestamp_after(spec, "rotate-after")?) } else { .None }
+    let session = unlock_prompt(config)?
+    let project = find_project_or_fail(project_name.clone())?
+    if !env_exists(project.id.clone(), env_name.clone())? { err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")? }
+    let _ = vault.store.update_secret_metadata(
+        project.id.clone(), env_name.clone(), secret_key.clone(),
+        stype, tags_opt, .None, notes, expires, has_flag(p.clone(), "--clear-expires"),
+        rotate, has_flag(p, "--clear-rotate"), current_actor(),
+    ) catch { _ => err_runtime<vault.domain.Secret>("failed to update secret metadata")? }
+    let _ = session
+    print_out("✓ Secret metadata updated: ${project_name}/${env_name}/${secret_key}\n")
+    0u8
+}
 priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
     std.sys.Clock, std.sys.Random, std.sys.Process,
@@ -66,11 +101,11 @@ priv fn handle_set(rest: Vec<str>, globals: Globals, config: vault.config.Config
     if !env_exists(project.id.clone(), env_name.clone())? {
         err_runtime<()>("environment '${env_name}' not found in project '${project_name}'")?
     }
-    let existing = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session.clone()) catch {
-        _ => err_runtime<Option<vault.domain.Secret>>("failed to load secret")?,
+    let existing = vault.store.secret_exists(project.id.clone(), env_name.clone(), secret_key.clone()) catch {
+        _ => err_runtime<bool>("failed to check secret")?,
     }
     let actor = current_actor()
-    if existing is .Some(_) {
+    if existing {
         let _ = vault.store.update_secret(
             project.id.clone(), env_name.clone(), secret_key.clone(), value,
             .Some(stype), .Some(tags), .None, expires_at, rotate_at, actor, session,
@@ -257,12 +292,12 @@ priv fn handle_version(rest: Vec<str>, globals: Globals, config: vault.config.Co
     let secret_key = parts[2u64].clone()
     let session = unlock_prompt(config.clone())?
     let project = find_project_or_fail(project_name.clone())?
-    let secret_opt = vault.store.get_secret(project.id.clone(), env_name.clone(), secret_key.clone(), session.clone()) catch {
-        _ => err_runtime<Option<vault.domain.Secret>>("failed to load secret")?,
+    let secret_id_opt = vault.store.find_secret_id(project.id.clone(), env_name.clone(), secret_key.clone()) catch {
+        _ => err_runtime<Option<str>>("failed to load secret metadata")?,
     }
-    if secret_opt is .None { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
-    let secret = secret_opt ?? vault.domain.Secret {}
-    let versions = vault.store.list_secret_versions(secret.id.clone(), session) catch { _ => err_runtime<Vec<vault.domain.SecretVersion>>("failed to list versions")? }
+    if secret_id_opt is .None { err_runtime<()>("secret not found: ${project_name}/${env_name}/${secret_key}")? }
+    let secret_id = secret_id_opt ?? "".clone()
+    let versions = vault.store.list_secret_versions_metadata(secret_id.clone()) catch { _ => err_runtime<Vec<vault.domain.SecretVersion>>("failed to list versions")? }
     if versions.len() == 0u64 { print_out("No versions found.\n"); return 0u8 }
     let rows: Vec<(u64, str, str, str)> = []
     for version in versions {
@@ -585,6 +620,39 @@ priv fn handle_diff(rest: Vec<str>, globals: Globals, config: vault.config.Confi
     0u8
 }
 
+
+priv fn handle_upgrade(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
+    sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
+    std.sys.Clock, std.sys.Random, std.sys.Process,
+} fails { CliError } {
+    let p = parse_command(rest, [bool_spec("--check"), bool_spec("--apply")])?
+    if p.pos.len() != 0u64 || p.trailing.len() > 0u64 { err_usage<()>("usage: vault upgrade --check | --apply")? }
+    let check = has_flag(p.clone(), "--check")
+    let apply = has_flag(p, "--apply")
+    if check == apply { err_usage<()>("usage: vault upgrade --check | --apply")? }
+    let status = vault.store.upgrade_status() catch { _ => err_runtime<vault.store.UpgradeStatus>("failed to inspect vault format")? }
+    if check {
+        let state = if status.needs_upgrade { "upgrade available" } else { "up to date" }
+        print_out("Envelope version: ${status.envelope_version}\n")
+        print_out("KDF: ${status.kdf_id}\n")
+        print_out("Secrets: ${status.secrets}\n")
+        print_out("Status: ${state}\n")
+        return 0u8
+    }
+    if !status.needs_upgrade {
+        print_out("Vault is already at envelope version ${status.envelope_version}; no changes applied.\n")
+        return 0u8
+    }
+    let password = vault.auth.ask_password("Enter master password: ") catch { _ => err_runtime<str>("failed to read password")? }
+    let (_, primary_path) = vault.config.effective_primary(config.clone())
+    let (_, backup_path) = vault.config.effective_backup(config)
+    vault.sqlite.backup_to(primary_path, backup_path.clone()) catch { _ => err_runtime<()>("failed to create pre-upgrade backup")? }
+    let upgraded = vault.store.upgrade_to_v2(password) catch { _ => err_runtime<vault.store.UpgradeStatus>("upgrade failed; original vault was left unchanged")? }
+    let _ = globals
+    print_out("✓ Upgraded vault to envelope version ${upgraded.envelope_version}\n")
+    print_out("Backup: ${backup_path}\n")
+    0u8
+}
 priv fn handle_backup(rest: Vec<str>, globals: Globals, config: vault.config.Config) -> u8 needs {
     sql.Db, std.sys.Fs, std.sys.Env, std.sys.Stdio, vault.auth.PasswordPrompt,
     std.sys.Clock, std.sys.Random, std.sys.Process,
@@ -643,12 +711,9 @@ priv fn handle_unlock(rest: Vec<str>, globals: Globals, config: vault.config.Con
     if p.pos.len() != 0u64 || p.trailing.len() > 0u64 {
         err_usage<()>("usage: vault unlock")?
     }
-    let session = unlock_prompt(config.clone())?
-    if session.key.len() == 0u64 {
-        err_runtime<()>("failed to unlock vault")?
-    }
-    print_out(vault.ui.render_success("Password verified; session caching is disabled", color_enabled(globals)))
-    print_out("\n")
+    let _ = globals
+    let _ = config
+    err_runtime<()>("session caching is disabled; run commands in a terminal to enter the master password")?
     0u8
 }
 

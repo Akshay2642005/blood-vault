@@ -1,6 +1,6 @@
 namespace vault.domain
 
-pub const VERSION: str = "0.1.1"
+pub const VERSION: str = "0.1.2"
 
 pub const ENV_DEVELOPMENT: str = "development"
 pub const ENV_STAGING: str = "staging"
@@ -98,5 +98,26 @@ pub struct VaultMetadata {
     pub auth_hash: str = ""
     pub created_at: str = ""
     pub updated_at: str = ""
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct SecretRef {
+    pub project: str = ""
+    pub environment: str = ""
+    pub key: str = ""
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct EnvRef {
+    pub project: str = ""
+    pub environment: str = ""
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct CommandContext {
+    pub vault_path: str = ""
+    pub secret_ref: Option<SecretRef> = .None
+    pub env_ref: Option<EnvRef> = .None
+    pub actor: str = ""
 }
 

@@ -30,7 +30,7 @@ or:
 curl -fsSL https://raw.githubusercontent.com/Akshay2642005/vault/main/install.sh | sh
 ```
 
-Choose a release with `VAULT_VERSION=0.1.1` or `--version 0.1.1`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
+Choose a release with `VAULT_VERSION=0.1.2` or `--version 0.1.2`. The script installs `vault` into `~/.local/bin` and migrations into `~/.local/share/vault/migrations`.
 
 Vault 0.1.x does not store keys in the macOS Keychain. After installing, run commands in a terminal and enter the master password when prompted. `vault unlock` verifies the password for that run only. `vault lock --forget` removes legacy Keychain items left by older versions.
 

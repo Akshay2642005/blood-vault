@@ -55,25 +55,27 @@ pub fn create_project(name: str, description: str, actor: str) -> vault.domain.P
     let now = now_iso()
     let desc = description.clone()
     let config = "{\"auto_rotate\":false,\"rotation_interval\":0,\"default_tags\":null,\"metadata\":null}".clone()
-    let _ = sql"INSERT INTO projects (id, name, description, config, created_at, created_by, updated_at) VALUES ($id, $name, $desc, $config, $now, $actor, $now)".exec()?
-    let envs = vault.domain.default_environments()
-    let saved_envs: Vec<vault.domain.Environment> = []
-    for env in envs {
-        let env_id = vault.crypto.random_hex(16u64)?
-        let env_name = env.name.clone()
-        let env_type = env.env_type.clone()
-        let protected_flag = if env.protected { 1i64 } else { 0i64 }
-        let mfa_flag = if env.requires_mfa { 1i64 } else { 0i64 }
-        let _ = sql"INSERT INTO environments (id, project_id, name, type, protected, requires_mfa) VALUES ($env_id, $id, $env_name, $env_type, $protected_flag, $mfa_flag)".exec()?
-        saved_envs.push(vault.domain.Environment {
-            id: env_id,
-            project_id: id.clone(),
-            name: env.name.clone(),
-            env_type: env.env_type.clone(),
-            protected: env.protected,
-            requires_mfa: env.requires_mfa,
-        })
-    }
+    let saved_envs = sql.tx_write(|mut t: sql.Tx| -> Vec<vault.domain.Environment> {
+        let _ = t.exec(sql"INSERT INTO projects (id, name, description, config, created_at, created_by, updated_at) VALUES ($id, $name, $desc, $config, $now, $actor, $now)")?
+        let out: Vec<vault.domain.Environment> = []
+        for env in vault.domain.default_environments() {
+            let env_id = vault.crypto.random_hex(16u64)?
+            let env_name = env.name.clone()
+            let env_type = env.env_type.clone()
+            let protected_flag = if env.protected { 1i64 } else { 0i64 }
+            let mfa_flag = if env.requires_mfa { 1i64 } else { 0i64 }
+            let _ = t.exec(sql"INSERT INTO environments (id, project_id, name, type, protected, requires_mfa) VALUES ($env_id, $id, $env_name, $env_type, $protected_flag, $mfa_flag)")?
+            out.push(vault.domain.Environment {
+                id: env_id,
+                project_id: id.clone(),
+                name: env.name.clone(),
+                env_type: env.env_type.clone(),
+                protected: env.protected,
+                requires_mfa: env.requires_mfa,
+            })
+        }
+        out
+    })?
     vault.domain.Project {
         id: id.clone(),
         name: name.clone(),

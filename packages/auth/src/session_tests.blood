@@ -1,0 +1,175 @@
+test "session policy parsing uses defaults and overrides" {
+    let defaults = vault.auth.parse_session_policy(Option.None, Option.None, false)
+    std.test.assert_eq("default idle", 1200u64, defaults.idle_seconds)
+    std.test.assert_eq("default overall", 28800u64, defaults.overall_seconds)
+    std.test.assert_eq("default remember master", false, defaults.remember_master)
+
+    let custom = vault.auth.parse_session_policy(Option.Some("600"), Option.Some("3600"), true)
+    std.test.assert_eq("custom idle", 600u64, custom.idle_seconds)
+    std.test.assert_eq("custom overall", 3600u64, custom.overall_seconds)
+    std.test.assert_eq("custom remember master", true, custom.remember_master)
+
+    let invalid = vault.auth.parse_session_policy(Option.Some("0"), Option.Some("abc"), false)
+    std.test.assert_eq("invalid idle falls back", 1200u64, invalid.idle_seconds)
+    std.test.assert_eq("invalid overall falls back", 28800u64, invalid.overall_seconds)
+
+    let options = vault.auth.parse_session_policy_options(Option.Some(" 300 "), Option.Some("1800"), true)
+    std.test.assert_eq("options idle", 300u64, options.idle_seconds)
+    std.test.assert_eq("options overall", 1800u64, options.overall_seconds)
+    std.test.assert_eq("options remember master", true, options.remember_master)
+
+    let negative = vault.auth.parse_session_policy(Option.Some("-5"), Option.Some(""), false)
+    std.test.assert_eq("negative idle falls back", 1200u64, negative.idle_seconds)
+    std.test.assert_eq("empty overall falls back", 28800u64, negative.overall_seconds)
+}
+
+test "remember master defaults false and policy reflects opt in" {
+    let defaults = vault.auth.default_session_policy()
+    std.test.assert_eq("default remember master", false, defaults.remember_master)
+    let policy = vault.auth.SessionPolicy {
+        idle_seconds: 600u64,
+        overall_seconds: 1800u64,
+        remember_master: true,
+    }
+    provide { std.sys.Clock.Fixed } {
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8], policy)
+        std.test.assert_eq("record keeps remember master", true, record.remember_master)
+    }
+}
+
+test "session record starts valid and expires after idle window" {
+    provide { std.sys.Clock.Test } {
+        let policy = vault.auth.SessionPolicy {
+            idle_seconds: 1200u64,
+            overall_seconds: 28800u64,
+            remember_master: false,
+        }
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8, 4u8], policy.clone())
+        std.test.assert_eq("created at now", 0u64, record.created_at)
+        std.test.assert_eq("last used at now", 0u64, record.last_used_at)
+        std.test.assert_eq("expires after overall window", 28800u64, record.expires_at)
+        assert vault.auth.session_is_valid(record.clone(), policy.clone())
+
+        std.sys.Clock.Test.advance(std.time.seconds(1199))
+        assert vault.auth.session_is_valid(record.clone(), policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1))
+        assert vault.auth.session_is_valid(record.clone(), policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1))
+        assert !vault.auth.session_is_valid(record.clone(), policy.clone())
+    }
+}
+
+test "session record expires after overall window even when idle time remains" {
+    provide { std.sys.Clock.Test } {
+        let policy = vault.auth.SessionPolicy {
+            idle_seconds: 100000u64,
+            overall_seconds: 1000u64,
+            remember_master: false,
+        }
+        let record = vault.auth.new_session_record([5u8, 6u8, 7u8], policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(999))
+        assert vault.auth.session_is_valid(record.clone(), policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1))
+        assert !vault.auth.session_is_valid(record.clone(), policy.clone())
+    }
+}
+
+test "touch session extends idle window but not overall expiry" {
+    provide { std.sys.Clock.Test } {
+        let policy = vault.auth.SessionPolicy {
+            idle_seconds: 1200u64,
+            overall_seconds: 28800u64,
+            remember_master: false,
+        }
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8, 4u8], policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1000))
+        let touched = vault.auth.touch_session(record.clone(), policy.clone())
+        std.test.assert_eq("created unchanged", 0u64, touched.created_at)
+        std.test.assert_eq("last used updated", 1000u64, touched.last_used_at)
+        std.test.assert_eq("overall expiry unchanged", 28800u64, touched.expires_at)
+
+        std.sys.Clock.Test.advance(std.time.seconds(1000))
+        assert vault.auth.session_is_valid(touched.clone(), policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(200))
+        assert vault.auth.session_is_valid(touched.clone(), policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1))
+        assert !vault.auth.session_is_valid(touched.clone(), policy.clone())
+    }
+
+    provide { std.sys.Clock.Test } {
+        let policy = vault.auth.SessionPolicy {
+            idle_seconds: 1200u64,
+            overall_seconds: 1500u64,
+            remember_master: false,
+        }
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8, 4u8], policy.clone())
+        std.sys.Clock.Test.advance(std.time.seconds(1000))
+        let touched = vault.auth.touch_session(record.clone(), policy.clone())
+        std.test.assert_eq("overall expiry stays fixed", 1500u64, touched.expires_at)
+        std.sys.Clock.Test.advance(std.time.seconds(500))
+        assert !vault.auth.session_is_valid(touched.clone(), policy.clone())
+    }
+}
+
+test "clear session zeroizes key and resets timestamps" {
+    provide { std.sys.Clock.Fixed } {
+        let policy = vault.auth.SessionPolicy {
+            idle_seconds: 1200u64,
+            overall_seconds: 28800u64,
+            remember_master: true,
+        }
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8, 4u8], policy)
+        let cleared = vault.auth.clear_session(record)
+        std.test.assert_eq("key wiped", 0u64, cleared.key.len())
+        std.test.assert_eq("created reset", 0u64, cleared.created_at)
+        std.test.assert_eq("last used reset", 0u64, cleared.last_used_at)
+        std.test.assert_eq("expires reset", 0u64, cleared.expires_at)
+        std.test.assert_eq("remember master reset", false, cleared.remember_master)
+    }
+}
+
+test "disabled session cache returns nothing and refuses writes" {
+    provide { vault.auth.SessionCache.Disabled, std.sys.Clock.Fixed } {
+        assert vault.auth.SessionCache.load_session().is_none()
+        let policy = vault.auth.default_session_policy()
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8], policy)
+        std.test.assert_eq("store session refused", false, vault.auth.SessionCache.store_session(record.clone()))
+        assert vault.auth.SessionCache.load_session().is_none()
+        std.test.assert_eq("clear session refused", false, vault.auth.SessionCache.clear_session())
+        assert vault.auth.SessionCache.load_master().is_none()
+        std.test.assert_eq("store master refused", false, vault.auth.SessionCache.store_master([9u8, 8u8, 7u8]))
+        assert vault.auth.SessionCache.load_master().is_none()
+        std.test.assert_eq("forget master refused", false, vault.auth.SessionCache.forget_master())
+        std.test.assert_eq("biometric refused", false, vault.auth.SessionCache.biometric_confirm("unlock".clone()))
+    }
+}
+
+test "in memory session cache stores loads and clears values" {
+    provide { vault.auth.SessionCache.InMemory, std.sys.Clock.Fixed } {
+        assert vault.auth.SessionCache.load_session().is_none()
+        let policy = vault.auth.default_session_policy()
+        let record = vault.auth.new_session_record([1u8, 2u8, 3u8, 4u8], policy)
+        std.test.assert_eq("store session", true, vault.auth.SessionCache.store_session(record.clone()))
+        let saved = vault.auth.SessionCache.load_session()
+        if saved is .Some(found) {
+            assert found == record
+        } else {
+            assert false
+        }
+        std.test.assert_eq("clear session", true, vault.auth.SessionCache.clear_session())
+        assert vault.auth.SessionCache.load_session().is_none()
+
+        assert vault.auth.SessionCache.load_master().is_none()
+        let master: Vec<u8> = [9u8, 8u8, 7u8]
+        std.test.assert_eq("store master", true, vault.auth.SessionCache.store_master(master.clone()))
+        let loaded = vault.auth.SessionCache.load_master()
+        if loaded is .Some(found) {
+            assert found == master
+        } else {
+            assert false
+        }
+        std.test.assert_eq("forget master", true, vault.auth.SessionCache.forget_master())
+        assert vault.auth.SessionCache.load_master().is_none()
+        std.test.assert_eq("biometric refused in memory", false, vault.auth.SessionCache.biometric_confirm("unlock".clone()))
+    }
+}

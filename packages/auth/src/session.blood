@@ -1,0 +1,220 @@
+namespace vault.auth
+
+pub const DEFAULT_IDLE_SECONDS: u64 = 1200u64
+pub const DEFAULT_OVERALL_SECONDS: u64 = 28800u64
+
+@derive(std.Eq, std.Show)
+pub struct SessionPolicy {
+    pub idle_seconds: u64 = 1200u64,
+    pub overall_seconds: u64 = 28800u64,
+    pub remember_master: bool = false,
+}
+
+@derive(std.Eq, std.Show)
+pub struct SessionRecord {
+    pub key: Vec<u8>,
+    pub created_at: u64,
+    pub last_used_at: u64,
+    pub expires_at: u64,
+    pub remember_master: bool,
+}
+
+pub fn default_session_policy() -> SessionPolicy {
+    SessionPolicy {
+        idle_seconds: DEFAULT_IDLE_SECONDS,
+        overall_seconds: DEFAULT_OVERALL_SECONDS,
+        remember_master: false,
+    }
+}
+
+pub fn now_seconds() -> u64 needs { std.sys.Clock } {
+    let ns = std.sys.Clock.wall().ns
+    if ns <= 0i64 { 0u64 } else { (ns / 1_000_000_000i64).to_u64() }
+}
+
+pub fn new_session_record(key: Vec<u8>, policy: SessionPolicy) -> SessionRecord needs { std.sys.Clock } {
+    let now = now_seconds()
+    SessionRecord {
+        key: key.clone(),
+        created_at: now,
+        last_used_at: now,
+        expires_at: now.saturating_add(policy.overall_seconds),
+        remember_master: policy.remember_master,
+    }
+}
+
+pub fn session_is_valid(record: SessionRecord, policy: SessionPolicy) -> bool needs { std.sys.Clock } {
+    let now = now_seconds()
+    if now >= record.expires_at { return false }
+    now <= record.last_used_at.saturating_add(policy.idle_seconds)
+}
+
+pub fn touch_session(record: SessionRecord, policy: SessionPolicy) -> SessionRecord needs { std.sys.Clock } {
+    let _ = policy
+    let now = now_seconds()
+    SessionRecord {
+        key: record.key.clone(),
+        created_at: record.created_at,
+        last_used_at: now,
+        expires_at: record.expires_at,
+        remember_master: record.remember_master,
+    }
+}
+
+pub fn clear_session(move record: SessionRecord) -> SessionRecord {
+    record.key.zeroize()
+    record.created_at = 0u64
+    record.last_used_at = 0u64
+    record.expires_at = 0u64
+    record.remember_master = false
+    record
+}
+
+priv fn parse_positive_seconds(raw: str) -> Option<u64> {
+    let text = std.text.trim(raw)
+    let bytes = std.bytes.of_str(text.clone())
+    if bytes.len() == 0u64 { return Option.None }
+    let acc = 0u64
+    for b in bytes {
+        if b < 48u8 || b > 57u8 { return Option.None }
+        let scaled = acc.checked_mul(10u64) catch { _ => return Option.None }
+        let next = scaled.checked_add((b - 48u8).to_u64()) catch { _ => return Option.None }
+        acc = next
+    }
+    if acc == 0u64 { Option.None } else { Option.Some(acc) }
+}
+
+priv fn parse_u64_or(raw: Option<str>, fallback: u64) -> u64 {
+    match raw {
+        .Some(text) => {
+            match parse_positive_seconds(text) {
+                .Some(value) => value,
+                .None => fallback,
+            }
+        }
+        .None => fallback,
+    }
+}
+
+pub fn parse_session_policy(
+    raw_idle: Option<str>,
+    raw_overall: Option<str>,
+    remember_master: bool,
+) -> SessionPolicy {
+    SessionPolicy {
+        idle_seconds: parse_u64_or(raw_idle, DEFAULT_IDLE_SECONDS),
+        overall_seconds: parse_u64_or(raw_overall, DEFAULT_OVERALL_SECONDS),
+        remember_master: remember_master,
+    }
+}
+
+pub fn parse_session_policy_options(
+    idle_raw: Option<str>,
+    overall_raw: Option<str>,
+    remember_master: bool,
+) -> SessionPolicy {
+    parse_session_policy(idle_raw, overall_raw, remember_master)
+}
+
+pub service SessionCache default SessionCache.Disabled {
+    fn load_session() -> Option<SessionRecord>;
+    fn store_session(record: SessionRecord) -> bool;
+    fn clear_session() -> bool;
+    fn load_master() -> Option<Vec<u8>>;
+    fn store_master(key: Vec<u8>) -> bool;
+    fn forget_master() -> bool;
+    fn biometric_confirm(reason: str) -> bool;
+}
+
+pub layer SessionCache.Disabled: SessionCache {
+    fn load_session() -> Option<SessionRecord> { Option.None }
+    fn store_session(_record: SessionRecord) -> bool { false }
+    fn clear_session() -> bool { false }
+    fn load_master() -> Option<Vec<u8>> { Option.None }
+    fn store_master(_key: Vec<u8>) -> bool { false }
+    fn forget_master() -> bool { false }
+    fn biometric_confirm(_reason: str) -> bool { false }
+}
+
+priv struct SessionCacheState {
+    session: Option<SessionRecord>,
+    master: Option<Vec<u8>>,
+}
+
+priv fn empty_session_cache_state() -> SessionCacheState {
+    SessionCacheState {
+        session: Option.None,
+        master: Option.None,
+    }
+}
+
+pub layer SessionCache.InMemory: SessionCache {
+    let state: std.sync.Shared<std.sync.Mutex<SessionCacheState>> =
+        std.sync.Shared.new_mutex<SessionCacheState>(empty_session_cache_state())
+
+    fn load_session() -> Option<SessionRecord> {
+        let got: Option<SessionRecord> = Option.None
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            got = st.session.clone()
+        })
+        got
+    }
+
+    fn store_session(record: SessionRecord) -> bool {
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            let previous = st.session.clone()
+            if previous is .Some(old) {
+                let cleared = vault.auth.clear_session(old)
+                let _ = cleared
+            }
+            st.session = Option.Some(record.clone())
+        })
+        true
+    }
+
+    fn clear_session() -> bool {
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            let previous = st.session.clone()
+            if previous is .Some(old) {
+                let cleared = vault.auth.clear_session(old)
+                let _ = cleared
+            }
+            st.session = Option.None
+        })
+        true
+    }
+
+    fn load_master() -> Option<Vec<u8>> {
+        let got: Option<Vec<u8>> = Option.None
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            got = st.master.clone()
+        })
+        got
+    }
+
+    fn store_master(key: Vec<u8>) -> bool {
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            let previous = st.master.clone()
+            if previous is .Some(old) {
+                let wiped = old
+                wiped.zeroize()
+            }
+            st.master = Option.Some(key.clone())
+        })
+        true
+    }
+
+    fn forget_master() -> bool {
+        std.sync.Shared.with_mutex<SessionCacheState, ()>(state, |mut st: SessionCacheState| {
+            let previous = st.master.clone()
+            if previous is .Some(old) {
+                let wiped = old
+                wiped.zeroize()
+            }
+            st.master = Option.None
+        })
+        true
+    }
+
+    fn biometric_confirm(_reason: str) -> bool { false }
+}
