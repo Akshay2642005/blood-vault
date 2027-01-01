@@ -12,28 +12,84 @@ priv fn expect_err(res: Result<(), vault.auth.AuthError>, want: vault.auth.AuthE
     }
 }
 
-test "password validation accepts strong password" {
-    expect_ok(vault.auth.validate_password("Strong1!"))
-    expect_ok(vault.auth.confirm_password("Strong1!", "Strong1!"))
+priv fn ask_new_error() -> Option<vault.auth.AuthError> needs { vault.auth.PasswordPrompt } {
+    let _ = vault.auth.ask_new_password("Enter master password: ", "Confirm password: ") catch {
+        e => return .Some(e),
+    }
+    .None
 }
 
-test "password validation rejects weak passwords" {
-    expect_err(vault.auth.validate_password("short1!"), .TooShort)
-    expect_err(vault.auth.validate_password("alllower1!"), .MissingUpper)
-    expect_err(vault.auth.validate_password("ALLUPPER1!"), .MissingLower)
-    expect_err(vault.auth.validate_password("NoDigits!!"), .MissingDigit)
-    expect_err(vault.auth.validate_password("NoSpecial1"), .MissingSpecial)
-    expect_err(vault.auth.confirm_password("Strong1!", "Other1!!"), .Mismatch)
+test "password validation accepts strong password" {
+    expect_ok(vault.auth.validate_password("StrongPassphrase!"))
+    expect_ok(vault.auth.confirm_password("StrongPassphrase!", "StrongPassphrase!"))
+}
+
+test "password validation rejects short and mismatched passwords" {
+    expect_err(vault.auth.validate_password("abcdefghijklmn"), .TooShort)
+    expect_err(vault.auth.validate_password(""), .TooShort)
+    expect_err(vault.auth.confirm_password("StrongPassphrase!", "OtherPassphrase!!"), .Mismatch)
+}
+
+test "password policy accepts 15 character passphrases without symbols" {
+    expect_ok(vault.auth.validate_password("fifteenchars123"))
+    expect_ok(vault.auth.validate_password("abcdefghijklmno"))
+}
+
+test "password policy allows spaces and Unicode" {
+    expect_ok(vault.auth.validate_password("café secret phrase"))
+    expect_ok(vault.auth.validate_password("correct horse battery"))
+}
+
+test "password policy does not require old composition rules" {
+    expect_ok(vault.auth.validate_password("all lowercase words"))
+    expect_ok(vault.auth.validate_password("ALLUPPERCASEWORDS"))
+    expect_ok(vault.auth.validate_password("12345678901234567890"))
+}
+
+test "password policy rejects blocked common passwords" {
+    expect_err(vault.auth.validate_password("password123456"), .BlockedPassword)
+    expect_err(vault.auth.validate_password("123456789012345"), .BlockedPassword)
+    expect_err(vault.auth.validate_password("letmein123456789"), .BlockedPassword)
+    expect_err(vault.auth.validate_password("qwertyuiop12345"), .BlockedPassword)
+    expect_err(vault.auth.validate_password("correcthorsebatterystaple"), .BlockedPassword)
+    expect_err(vault.auth.validate_password("  CorrectHorseBatteryStaple  "), .BlockedPassword)
 }
 
 test "new password asks twice through prompt service" {
-    provide { vault.auth.PasswordPrompt.Fixed("Strong1!") } {
+    provide { vault.auth.PasswordPrompt.Fixed("StrongPassphrase!") } {
         let value = vault.auth.ask_new_password("Enter master password: ", "Confirm password: ")?
-        std.test.assert_eq("password", "Strong1!", value)
+        std.test.assert_eq("password", "StrongPassphrase!", value)
+    }
+}
+
+test "new password policy applies to ask_new_password" {
+    provide { vault.auth.PasswordPrompt.Fixed("abcdefghijklmn") } {
+        match ask_new_error() {
+            .Some(err) => assert err == .TooShort,
+            .None => assert false,
+        }
+    }
+    provide { vault.auth.PasswordPrompt.Fixed("password123456") } {
+        match ask_new_error() {
+            .Some(err) => assert err == .BlockedPassword,
+            .None => assert false,
+        }
+    }
+    provide { vault.auth.PasswordPrompt.Fixed("café secret phrase") } {
+        let value = vault.auth.ask_new_password("Enter master password: ", "Confirm password: ")?
+        std.test.assert_eq("new policy password", "café secret phrase", value)
+    }
+}
+
+test "unlock password prompt does not validate policy" {
+    provide { vault.auth.PasswordPrompt.Fixed("short") } {
+        let value = vault.auth.ask_password("Enter master password: ")?
+        std.test.assert_eq("legacy password", "short", value)
     }
 }
 
 test "password error messages are clear" {
-    std.test.assert_eq("too short", "password must be at least 8 characters", vault.auth.password_error_message(.TooShort))
+    std.test.assert_eq("too short", "password must be at least 15 characters", vault.auth.password_error_message(.TooShort))
+    std.test.assert_eq("blocked", "password is too common; choose a different password", vault.auth.password_error_message(.BlockedPassword))
     std.test.assert_eq("mismatch", "passwords do not match", vault.auth.password_error_message(.Mismatch))
 }

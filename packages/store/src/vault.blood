@@ -1,6 +1,12 @@
 namespace vault.store
 
+@derive(sql.Row)
+struct MigrationRow {
+    pub checksum: str,
+}
+
 pub fn apply_migrations(migrations_dir: str) -> u64 needs { sql.Db, std.sys.Fs } fails { sql.Error, StoreError } {
+    sql.exec_script("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)")?
     let entries = std.sys.Fs.list(migrations_dir) catch { _ => fail StoreError.Io }
     let names: Vec<str> = []
     for entry in entries {
@@ -14,7 +20,17 @@ pub fn apply_migrations(migrations_dir: str) -> u64 needs { sql.Db, std.sys.Fs }
         let text = std.sys.Fs.read_text("${migrations_dir}/${name}") catch {
             _ => fail StoreError.Io,
         }
+        let digest: [u8; 32] = std.crypto.sha256(std.bytes.of_str(text.clone()))
+        let checksum = std.enc.hex_32(digest)
+        let existing: Vec<MigrationRow> = sql"SELECT checksum FROM schema_migrations WHERE name = $name".query_as<MigrationRow>()?
+        if existing.len() > 0u64 {
+            if existing[0u64].checksum != checksum {
+                fail StoreError.Migration
+            }
+            continue
+        }
         sql.exec_script(text)?
+        let _ = sql"INSERT INTO schema_migrations (name, checksum, applied_at) VALUES ($name, $checksum, CURRENT_TIMESTAMP)".exec()?
         applied += 1u64
     }
     applied
@@ -30,38 +46,170 @@ pub fn is_initialized() -> bool needs { sql.Db } fails { sql.Error } {
 pub fn create_vault(password: str) -> Session needs { sql.Db, std.sys.Random, std.sys.Clock } fails { sql.Error, vault.crypto.CryptoError, StoreError } {
     if is_initialized()? { fail StoreError.AlreadyInitialized }
     let salt = vault.crypto.generate_salt()?
-    let key = vault.crypto.derive_key(password, salt)?
-    let hash = vault.crypto.auth_hash(key)
+    let descriptor = vault.crypto.default_kdf_descriptor()
+    let kek = vault.crypto.derive_key_with_descriptor(password, salt, descriptor)?
+    let hash = vault.crypto.auth_hash(kek)
+    let vault_id = vault.crypto.random_hex(16u64)?
+    let key_id = vault.crypto.random_hex(16u64)?
+    let dek = vault.crypto.random_bytes(32u64)?
+    let aad = vault.crypto.envelope_v2_aad(vault_id.clone(), "vault-dek".clone(), "".clone(), "".clone(), key_id.clone(), 0u64, "2".clone(), 1u64)
+    let wrapped = vault.crypto.encrypt_envelope_v2(dek.clone(), kek.clone(), aad, key_id.clone())?
+    let wrapped_json = vault.crypto.encode_envelope_v2(wrapped)
+    let kdf_json = vault.crypto.kdf_descriptor_to_string(descriptor)
     let now = now_iso()
     let salt_b64 = std.enc.base64_str(salt, .Standard)
-    let _ = sql"INSERT INTO vault_metadata (id, version, salt, auth_hash, created_at, updated_at) VALUES (1, 1, $salt_b64, $hash, $now, $now)".exec()?
-    Session { key: key.clone() }
+    let _ = sql"INSERT INTO vault_metadata (id, version, salt, auth_hash, created_at, updated_at, kdf_descriptor, wrapped_dek, key_id, vault_id, envelope_version) VALUES (1, 1, $salt_b64, $hash, $now, $now, $kdf_json, $wrapped_json, $key_id, $vault_id, 2)".exec()?
+    Session { key: dek, vault_id: vault_id, key_id: key_id, envelope_version: 2i64 }
+}
+
+priv fn load_meta() -> MetaRow needs { sql.Db } fails { sql.Error, StoreError } {
+    let rows: Vec<MetaRow> = sql"SELECT version, salt, auth_hash, created_at, updated_at, kdf_descriptor, wrapped_dek, key_id, vault_id, envelope_version FROM vault_metadata WHERE id = 1".query_as<MetaRow>()?
+    if rows.len() == 0u64 { fail StoreError.NotInitialized }
+    let row = rows[0u64]
+    if row.version > 1i64 { fail StoreError.SchemaTooNew }
+    MetaRow {
+        version: row.version,
+        salt: row.salt.clone(),
+        auth_hash: row.auth_hash.clone(),
+        created_at: row.created_at.clone(),
+        updated_at: row.updated_at.clone(),
+        kdf_descriptor: row.kdf_descriptor.clone(),
+        wrapped_dek: row.wrapped_dek.clone(),
+        key_id: row.key_id.clone(),
+        vault_id: row.vault_id.clone(),
+        envelope_version: row.envelope_version,
+    }
+}
+
+priv fn descriptor_for(meta: MetaRow) -> vault.crypto.KdfDescriptor {
+    if meta.kdf_descriptor is .Some(text) {
+        if vault.crypto.parse_kdf_descriptor(text) is .Some(desc) {
+            return desc
+        }
+    }
+    vault.crypto.default_kdf_descriptor()
 }
 
 pub fn unlock(password: str) -> Session needs { sql.Db, std.sys.Random, std.sys.Clock } fails { sql.Error, vault.crypto.CryptoError, StoreError } {
-    let rows: Vec<MetaRow> = sql"SELECT version, salt, auth_hash, created_at, updated_at FROM vault_metadata WHERE id = 1".query_as<MetaRow>()?
-    if rows.len() == 0u64 { fail StoreError.NotInitialized }
-    let meta = rows[0u64]
-    if meta.version > 1i64 { fail StoreError.SchemaTooNew }
+    let meta = load_meta()?
     let salt = std.enc.base64_decode_vec(std.bytes.of_str(meta.salt.clone()), .Standard) catch {
         _ => fail StoreError.InvalidPassword,
     }
-    let key = vault.crypto.derive_key(password, salt)?
-    if !vault.crypto.verify_auth_hash(key, meta.auth_hash.clone()) {
+    let descriptor = descriptor_for(meta.clone())
+    let kek = vault.crypto.derive_key_with_descriptor(password, salt, descriptor)?
+    if !vault.crypto.verify_auth_hash(kek, meta.auth_hash.clone()) {
         fail StoreError.InvalidPassword
     }
-    Session { key: key.clone() }
+    if meta.envelope_version >= 2i64 {
+        let wrapped_text = meta.wrapped_dek ?? fail StoreError.Invalid
+        let env = vault.crypto.decode_envelope_v2(wrapped_text) ?? fail StoreError.Invalid
+        let vault_id = meta.vault_id ?? fail StoreError.Invalid
+        let key_id = meta.key_id ?? fail StoreError.Invalid
+        let aad = vault.crypto.envelope_v2_aad(vault_id.clone(), "vault-dek".clone(), "".clone(), "".clone(), key_id.clone(), 0u64, "2".clone(), 1u64)
+        let dek = vault.crypto.decrypt_envelope_v2(env, kek, aad)?
+        return Session { key: dek, vault_id: vault_id, key_id: key_id, envelope_version: 2i64 }
+    }
+    Session { key: kek }
 }
 
 pub fn unlock_with_key(key: Vec<u8>) -> Session needs { sql.Db } fails { sql.Error, StoreError } {
-    let rows: Vec<MetaRow> = sql"SELECT version, salt, auth_hash, created_at, updated_at FROM vault_metadata WHERE id = 1".query_as<MetaRow>()?
-    if rows.len() == 0u64 { fail StoreError.NotInitialized }
-    let meta = rows[0u64]
-    if meta.version > 1i64 { fail StoreError.SchemaTooNew }
+    let meta = load_meta()?
     if !vault.crypto.verify_auth_hash(key.clone(), meta.auth_hash.clone()) {
         fail StoreError.InvalidPassword
     }
     Session { key: key.clone() }
+}
+
+pub struct UpgradeStatus {
+    pub envelope_version: i64,
+    pub kdf_id: str,
+    pub secrets: u64,
+    pub needs_upgrade: bool,
+}
+
+pub fn upgrade_status() -> UpgradeStatus needs { sql.Db } fails { sql.Error, StoreError } {
+    let meta = load_meta()?
+    let secrets_count = sql"SELECT COUNT(*) AS n FROM secrets".scalar<i64>()?
+    let version = meta.envelope_version
+    let kdf_id = descriptor_for(meta.clone()).kdf_id
+    UpgradeStatus {
+        envelope_version: version,
+        kdf_id: kdf_id,
+        secrets: secrets_count.to_u64(),
+        needs_upgrade: version < 2i64,
+    }
+}
+
+@derive(sql.Row)
+struct UpgradeSecretRow {
+    pub id: str,
+    pub project_id: str,
+    pub environment: str,
+    pub key: str,
+    pub value: str,
+    pub version: i64,
+}
+
+@derive(sql.Row)
+struct UpgradeVersionRow {
+    pub id: str,
+    pub secret_id: str,
+    pub value: str,
+    pub version: i64,
+    pub project_id: str,
+    pub environment: str,
+    pub secret_key: str,
+}
+
+pub fn upgrade_to_v2(password: str) -> UpgradeStatus needs { sql.Db, std.sys.Random, std.sys.Clock } fails { sql.Error, vault.crypto.CryptoError, StoreError } {
+    let meta = load_meta()?
+    if meta.envelope_version >= 2i64 {
+        return upgrade_status()?
+    }
+    let salt = std.enc.base64_decode_vec(std.bytes.of_str(meta.salt.clone()), .Standard) catch { _ => fail StoreError.InvalidPassword }
+    let descriptor = descriptor_for(meta.clone())
+    let kek = vault.crypto.derive_key_with_descriptor(password, salt, descriptor)?
+    if !vault.crypto.verify_auth_hash(kek.clone(), meta.auth_hash.clone()) { fail StoreError.InvalidPassword }
+    let vault_id = vault.crypto.random_hex(16u64)?
+    let key_id = vault.crypto.random_hex(16u64)?
+    let dek = vault.crypto.random_bytes(32u64)?
+    let wrap_aad = vault.crypto.envelope_v2_aad(vault_id.clone(), "vault-dek".clone(), "".clone(), "".clone(), key_id.clone(), 0u64, "2".clone(), 1u64)
+    let wrapped = vault.crypto.encrypt_envelope_v2(dek.clone(), kek.clone(), wrap_aad, key_id.clone())?
+    let wrapped_json = vault.crypto.encode_envelope_v2(wrapped)
+    let kdf_json = vault.crypto.kdf_descriptor_to_string(descriptor)
+
+    let secret_rows: Vec<UpgradeSecretRow> = sql"SELECT id, project_id, environment, key, value, version FROM secrets".query_as<UpgradeSecretRow>()?
+    let version_rows: Vec<UpgradeVersionRow> = sql"SELECT sv.id, sv.secret_id, sv.value, sv.version, s.project_id, s.environment, s.key AS secret_key FROM secret_versions sv JOIN secrets s ON s.id = sv.secret_id".query_as<UpgradeVersionRow>()?
+
+    let now = now_iso()
+    let new_secret_values: Vec<(str, str)> = []
+    for row in secret_rows {
+        let plain = vault.crypto.decrypt_value(row.value.clone(), kek.clone())?
+        let aad = vault.crypto.envelope_v2_aad(vault_id.clone(), "secret-value".clone(), row.project_id.clone(), row.environment.clone(), row.key.clone(), row.version.to_u64(), "2".clone(), 1u64)
+        let env = vault.crypto.encrypt_envelope_v2(plain, dek.clone(), aad, key_id.clone())?
+        new_secret_values.push((row.id.clone(), vault.crypto.encode_envelope_v2(env)))
+    }
+    let new_version_values: Vec<(str, str)> = []
+    for row in version_rows {
+        let plain = vault.crypto.decrypt_value(row.value.clone(), kek.clone())?
+        let aad = vault.crypto.envelope_v2_aad(vault_id.clone(), "secret-value".clone(), row.project_id.clone(), row.environment.clone(), row.secret_key.clone(), row.version.to_u64(), "2".clone(), 1u64)
+        let env = vault.crypto.encrypt_envelope_v2(plain, dek.clone(), aad, key_id.clone())?
+        new_version_values.push((row.id.clone(), vault.crypto.encode_envelope_v2(env)))
+    }
+    sql.tx_write(|mut t: sql.Tx| -> () {
+        for pair in new_secret_values.clone() {
+            let pid = pair.0.clone()
+            let pval = pair.1.clone()
+            let _ = t.exec(sql"UPDATE secrets SET value = $pval WHERE id = $pid")?
+        }
+        for pair in new_version_values.clone() {
+            let vid = pair.0.clone()
+            let vval = pair.1.clone()
+            let _ = t.exec(sql"UPDATE secret_versions SET value = $vval WHERE id = $vid")?
+        }
+        let _ = t.exec(sql"UPDATE vault_metadata SET kdf_descriptor = $kdf_json, wrapped_dek = $wrapped_json, key_id = $key_id, vault_id = $vault_id, envelope_version = 2, updated_at = $now WHERE id = 1")?
+    })?
+    upgrade_status()?
 }
 
 pub fn health() -> bool needs { sql.Db } fails { sql.Error } {

@@ -4,6 +4,24 @@ All notable changes to Vault are documented here. Releases are tagged, built in 
 
 ## [Unreleased]
 
+## [v0.1.2] - 2027-01-01
+
+### Security
+
+- Added envelope v2 with a random DEK wrapped by the password key, canonical AAD binding, dual read v1 and explicit `vault upgrade --check/--apply` with a verified backup and transactional rollback.
+- Added KDF descriptor storage, Argon2id RFC 9106 vector coverage and descriptor based derivation. Legacy vaults use version 1 parameters.
+- Modernized new vault password policy: 15 character minimum, spaces and Unicode allowed, no composition rules, offline common password blocklist and grandfathered existing vaults.
+- Added strict UTF-8 decoding for secret values, metadata only version listing and no decryption for existence checks.
+- Added migration ledger with checksums, no DB side effects for lock and restore, transactional create and update paths, backup integrity check, restore sidecar cleanup and symlink rejection.
+- Added session policy and SessionCache seam with disabled and in memory adapters. Keychain caching and Touch ID remain disabled under ADR-0004.
+- Added `vault meta` for metadata only edits.
+
+### Added
+
+- Typed `SecretRef`, `EnvRef` and `CommandContext` in the domain package.
+- Upgrade command and explicit format version reporting.
+
+
 ## [v0.1.1] - 2026-12-29
 
 ### Security

@@ -11,8 +11,8 @@ Vault protects existing data and scripts before 1.0. Compatibility has five inde
 | Axis | Current version | What counts as a change | Compatibility rule |
 |---|---|---|---|
 | Database schema | 1 | Tables, columns, indexes, triggers, constraints, or schema version in `vault_metadata` | Version 1 stays readable. New additive tables or columns keep version 1 readable and do not require an implicit upgrade. Destructive or type changing edits require a new schema version and explicit migration. |
-| Secret envelope | 1 | Ciphertext layout, nonce handling, authentication tag, or associated data | The reader supports version 1 forever. A new envelope version is additive, records its version in the envelope, and is written only after explicit upgrade. |
-| KDF descriptor | none, fixed parameters in version 0.1.x | Algorithm, salt, iteration or memory parameters, and stored descriptor fields | A new descriptor is versioned and additive. Old parameters stay readable. Calibration changes require SEC-06 and an explicit upgrade path. |
+| Secret envelope | 1 and 2 | Ciphertext layout, nonce handling, authentication tag, or associated data | Readers dual-read version 1 and version 2. Version 2 uses a random DEK wrapped by the password key and canonical AAD; it is written only after explicit `vault upgrade --apply`. Version 1 stays readable. |
+| KDF descriptor | argon2id-v1 (and implicit v1 defaults) | Algorithm, salt, iteration or memory parameters, and stored descriptor fields | Version 2 vaults store the descriptor; legacy vaults use version 1 defaults. Changes are versioned and additive. Old parameters stay readable. Calibration changes require SEC-06 and an explicit upgrade path. |
 | Export, JSON, audit, and grant formats | 1, fixture checked for env, JSON, and YAML exports | Field names, types, ordering rules, escaping, masking, and error JSON | Existing fields keep their meaning. New fields are optional. Removing or renaming a field needs a new format version and dual read. |
 | CLI behavior and SemVer | 0.1.0 pre 1.0 | Commands, flags, exit codes, output streams, completion, and config paths | Before 1.0, breaking changes need a minor version bump and release notes. After 1.0, standard SemVer applies. Exit code meanings stay stable within a major version. `vault version` remains secret history; binary version stays `--version`. |
 
@@ -30,8 +30,8 @@ Vault protects existing data and scripts before 1.0. Compatibility has five inde
 | Surface | Version 1 | Version 2 | Evidence |
 |---|---|---|---|
 | Schema | Supported and frozen | Not defined | `packages/store/src/fixture_tests.blood`, `packages/store/src/vault_tests.blood`, migrations `0001_schema.sql` and `0002_search.sql` |
-| Envelope | Supported and frozen | Not defined | `packages/crypto/src/crypto_tests.blood`, `testdata/vault-v1/crypto-vectors.json` |
-| KDF descriptor | Fixed Argon2id parameters, no descriptor field | Not defined | `packages/crypto` and `packages/store` tests; SEC-06 will add descriptor version |
+| Envelope | Supported and frozen | Supported; explicit upgrade from v1 | `packages/crypto/src/crypto_tests.blood`, `packages/store/src/fixture_tests.blood` |
+| KDF descriptor | Fixed Argon2id parameters, no descriptor field | Stored `argon2id-v1` descriptor | `packages/crypto` and `packages/store` tests; SEC-06 will add descriptor version |
 | Export formats | Env, JSON, and YAML fixtures readable; export shapes checked | Not defined | `testdata/vault-v1/exports/`, `docs/specs/0001-vault-local-blood/0002-sqlite-crypto-and-backup.md` |
 | JSON and error output | `get --json` shape only; structured error schema planned in DX-02 | Not defined | `packages/cli/src/commands.blood` |
 | Audit and grant formats | Not present in 0.1.x | Not defined | Roadmap phase 0.3 |
@@ -39,7 +39,7 @@ Vault protects existing data and scripts before 1.0. Compatibility has five inde
 
 ## Upgrade rules
 
-- `vault upgrade --check` and `--apply` are planned in PRF-03. Until then no command changes the storage format.
+- `vault upgrade --check` reports the current format and pending work; `vault upgrade --apply` takes a verified backup, migrates transactionally, and rolls back on failure.
 - A newer schema version returns a clear error and leaves the file untouched.
 - Every release notes whether schema, envelope, KDF, export, JSON, or CLI behavior changed.
 - Compatibility tests run on fixture copies and label each format version they exercise.

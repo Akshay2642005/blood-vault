@@ -9,6 +9,7 @@ Commands:
   lock [--forget]                   Clear legacy Keychain items (and master item with --forget)
   register                          Disabled; session caching is off
   set <project>/<env>/<key>         Set a secret (value is prompted or passed by the shell)
+  meta <project>/<env>/<key>        Edit secret metadata without a value
   get <project>/<env>/<key>         Show a secret (masked by default)
   list [project[/env]]              List projects, environments, or secrets
   delete <project>/<env>/<key>      Delete a secret
@@ -22,6 +23,7 @@ Commands:
   show [project]                    Show a local dashboard
   diff <project>/<env1> <env2>      Compare secret metadata
   backup [-o <file|dir>]            Make a consistent local backup
+  upgrade --check | --apply         Check or apply an explicit vault format upgrade
   restore <file> --force            Restore from a backup
   completion <shell>                Print shell completion script
   help                              Show this help
@@ -31,7 +33,7 @@ Global options:
   --color <auto|always|never>       Color output mode
   --no-color                        Disable color
   --help, -h                        Show help
-  --version, -V                     Show binary version (0.1.1)
+  --version, -V                     Show binary version (0.1.2)
 
 Exit codes: 0 success, 1 runtime or lookup error, 2 usage error."#
 }

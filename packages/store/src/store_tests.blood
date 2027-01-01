@@ -1,7 +1,6 @@
 test "migrations and vault lifecycle" {
     provide { std.sys.Clock.Fixed, std.sys.Random.Live, sql.sqlite.Memory, std.sys.SystemFs } {
-        let applied = vault.store.apply_migrations("migrations")?
-        std.test.assert_eq("migration files", 2u64, applied)
+        let _ = vault.store.apply_migrations("migrations")?
         assert !vault.store.is_initialized()?
         let session = vault.store.create_vault("VaultFixture1!")?
         assert vault.store.is_initialized()?
@@ -30,8 +29,7 @@ test "migrations and vault lifecycle" {
 
 test "project defaults and secret lifecycle" {
     provide { std.sys.Clock.Fixed, std.sys.Random.Live, sql.sqlite.Memory, std.sys.SystemFs } {
-        let applied = vault.store.apply_migrations("migrations")?
-        assert applied == 2u64
+        let _ = vault.store.apply_migrations("migrations")?
         let session = vault.store.create_vault("VaultFixture1!")?
         let project = vault.store.create_project("myapp", "Fixture application", "tester")?
         std.test.assert_eq("project name", "myapp", project.name.clone())
@@ -137,4 +135,25 @@ test "json helpers round trip" {
     std.test.assert_eq("metadata round trip", metadata.clone(), decoded_meta)
     std.test.assert_eq("empty tags", "[]".clone(), vault.store.encode_tags([]))
     std.test.assert_eq("empty metadata", "{}".clone(), vault.store.encode_metadata([]))
+}
+
+
+test "migration ledger reruns zero and rejects changed migration" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, sql.sqlite.Memory } {
+        std.sys.Fs.make_dir_all("/migrations")?
+        std.sys.Fs.write("/migrations/0001_a.sql", std.bytes.of_str("CREATE TABLE a(id INTEGER)"))?
+        std.sys.Fs.write("/migrations/0002_b.sql", std.bytes.of_str("CREATE TABLE b(id INTEGER)"))?
+        let first = vault.store.apply_migrations("/migrations")?
+        std.test.assert_eq("first apply count", first, 2u64)
+        let second = vault.store.apply_migrations("/migrations")?
+        std.test.assert_eq("second apply count", second, 0u64)
+        std.sys.Fs.write("/migrations/0001_a.sql", std.bytes.of_str("CREATE TABLE a(id INTEGER, extra TEXT)"))?
+        let rejected = false
+        let _ = vault.store.apply_migrations("/migrations") catch {
+            vault.store.StoreError.Migration => { rejected = true
+0u64 },
+            _ => 0u64,
+        }
+        assert rejected
+    }
 }

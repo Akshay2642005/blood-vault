@@ -12,13 +12,13 @@ Each row names evidence in this repository or an open roadmap item. Rows without
 | SC-02 | Secret values are not written to argv or environment by auth paths | Authentication | `packages/auth/src/keychain.blood`, `packages/auth/src/keychain_tests.blood`; SEC-02 | Partial, MEM-01 open |
 | SC-03 | Keychain caching and user writable Touch ID helper are disabled | Authentication | `docs/adr/0004-keychain-access-control.md`, SEC-01 to SEC-03 | Done |
 | SC-04 | Passwords require a terminal no echo prompt and never come from pipes | Authentication | `packages/auth/src/auth.blood`, `docs/testing.md`; Mem-01 positional values open | Partial |
-| SC-05 | Password policy rejects weak passwords and supports strong passphrases | Authentication | `packages/auth/src/auth_tests.blood`; SEC-07 | Partial |
-| SC-06 | Encrypted envelope and key derivation are documented and versioned | Cryptography | `docs/specs/0001-vault-local-blood/0002-sqlite-crypto-and-backup.md`; SEC-05, SEC-06 | Open |
+| SC-05 | Password policy rejects weak passwords and supports strong passphrases | Authentication | `packages/auth/src/auth.blood`, `packages/auth/src/auth_tests.blood`; SEC-07 | Done |
+| SC-06 | Encrypted envelope and key derivation are documented and versioned | Cryptography | `docs/adr/0002-envelope-v2.md`, `docs/adr/0003-kdf-and-password-policy.md`, `packages/crypto/src/crypto_tests.blood`, `packages/store/src/fixture_tests.blood` | Done |
 | SC-07 | Secret values are masked by default and shown only on explicit requests | Access control | `packages/cli/src/commands.blood`, `packages/ui` tests; SEC-12 | Partial |
 | SC-08 | Output sanitizes untrusted text before rendering | Injection | `packages/ui/src/render.blood`; SEC-12 sentinel tests open | Partial |
 | SC-09 | Files containing secrets use mode `0600` and reject symlink destinations | File handling | `packages/sqlite/src/sqlite.blood`, `packages/sqlite/src/sqlite_tests.blood`; SEC-10 | Done for database, sidecars, backups, pre restore, exports |
-| SC-10 | Backups validate integrity and restore is rollback safe | File handling | `packages/sqlite/src/sqlite.blood`; SEC-11, ADR-0005 | Open |
-| SC-11 | Database mutations use one transaction and fail closed | Data integrity | `packages/store` tests; DAT-01 | Partial |
+| SC-10 | Backups validate integrity and restore is rollback safe | File handling | `packages/sqlite/src/sqlite.blood`, `packages/sqlite/src/sqlite_tests.blood`, ADR-0005 | Partial, crash injection open |
+| SC-11 | Database mutations use one transaction and fail closed | Data integrity | `packages/store/src/secrets.blood`, `packages/store/src/projects.blood`, `packages/store/src/store_tests.blood` | Done for secret and project mutations |
 | SC-12 | Errors and logs never include secret values or derived keys | Logging | `docs/testing.md`; SEC-12 sentinel tests open | Partial |
 | SC-13 | Reference fixtures remain byte unchanged and are read from copies | Data integrity | `docs/spikes/30-06-json-and-fixtures.md`, `spikes/probes/fixtures/manifest.txt`; ARC-10 CI guard open | Partial |
 | SC-14 | Installer verifies checksums and fails closed | Supply chain | `install.sh`; SUP-01 | Open |

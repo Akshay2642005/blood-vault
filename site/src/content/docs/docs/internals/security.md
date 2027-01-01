@@ -6,7 +6,7 @@ description: "Understand what Vault protects: AES-256-GCM encryption at rest, Ar
 Vault is a local developer secrets manager. It protects secrets at rest in one SQLite file and reduces accidental disclosure in terminal output. It is **not** a production security boundary, and its crypto libraries are not audited.
 
 :::danger
-Vault 0.1.1 is pre-alpha. Blood and its official crypto and SQLite libraries are pre-alpha and unaudited, and the compiler has known ownership checker gaps. Do not treat Vault as production-ready or audited, and do not use it as the only copy of secrets you cannot afford to lose.
+Vault 0.1.2 is pre-alpha. Blood and its official crypto and SQLite libraries are pre-alpha and unaudited, and the compiler has known ownership checker gaps. Do not treat Vault as production-ready or audited, and do not use it as the only copy of secrets you cannot afford to lose.
 :::
 
 ## What Vault protects

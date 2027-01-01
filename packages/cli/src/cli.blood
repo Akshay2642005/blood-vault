@@ -70,7 +70,7 @@ pub fn early_exit(args: Vec<str>) -> Option<u8> needs { std.sys.Stdio, std.sys.E
         let a = args[i]
         if a == "--" { break }
         if a == "--version" || a == "-V" {
-            print_out("0.1.1\n")
+            print_out("0.1.2\n")
             return .Some(0u8)
         }
         if a == "--help" || a == "-h" {
@@ -106,7 +106,7 @@ pub fn completion_script(shell: str) -> Option<str> {
         return .Some(r#"# vault bash completion
 _vault_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    local commands="init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help"
+    local commands="init unlock lock register set meta get list delete project version rotate import export run search show diff backup restore upgrade completion help"
     COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
 }
 complete -F _vault_complete vault
@@ -115,18 +115,30 @@ complete -F _vault_complete vault
     if shell == "zsh" {
         return .Some(r#"#compdef vault
 _vault() {
-    _values 'vault command' init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help
+    _values 'vault command' init unlock lock register set meta get list delete project version rotate import export run search show diff backup restore completion help
 }
 compdef _vault vault
 "#)
     }
     if shell == "fish" {
-        return .Some("complete -c vault -f -a 'init unlock lock register set get list delete project version rotate import export run search show diff backup restore completion help'\n")
+        return .Some("complete -c vault -f -a 'init unlock lock register set get list delete project version rotate import export run search show diff backup restore upgrade completion help'\n")
     }
     if shell == "powershell" {
-        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','unlock','lock','register','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
+        return .Some("Register-ArgumentCompleter -Native -CommandName vault -ScriptBlock { param($$wordToComplete) 'init','unlock','lock','register','set','get','list','delete','project','version','rotate','import','export','run','search','show','diff','backup','restore','upgrade','completion','help' | Where-Object { $$_ -like \"$$wordToComplete*\" } }\n")
     }
     .None
+}
+
+pub fn is_offline_command(args: Vec<str>) -> bool needs { std.sys.Stdio } {
+    let tokens = try {
+        let (parsed_tokens, _globals) = split_globals(args.clone())?
+        parsed_tokens
+    } catch {
+        _ => return false,
+    }
+    if tokens.len() == 0u64 { return false }
+    let cmd = tokens[0u64]
+    cmd == "lock" || cmd == "restore"
 }
 
 pub fn dispatch(
@@ -398,7 +410,7 @@ priv fn run_dispatch(
         return 0u8
     }
     if globals.version {
-        print_out("0.1.1\n")
+        print_out("0.1.2\n")
         return 0u8
     }
     if tokens.len() == 0u64 {
@@ -416,6 +428,7 @@ priv fn run_dispatch(
     if raw_cmd == "lock" { return handle_lock(rest, globals, config.clone())? }
     if raw_cmd == "register" { return handle_register(rest, globals, config.clone())? }
     if raw_cmd == "set" { return handle_set(rest, globals, config)? }
+    if raw_cmd == "meta" { return handle_meta(rest, globals, config)? }
     if raw_cmd == "get" { return handle_get(rest, globals, config)? }
     if raw_cmd == "list" || raw_cmd == "ls" { return handle_list(rest, globals, config)? }
     if raw_cmd == "delete" || raw_cmd == "rm" { return handle_delete(rest, globals, config)? }
@@ -428,6 +441,7 @@ priv fn run_dispatch(
     if raw_cmd == "show" { return handle_show(rest, globals, config)? }
     if raw_cmd == "diff" { return handle_diff(rest, globals, config)? }
     if raw_cmd == "backup" { return handle_backup(rest, globals, config)? }
+    if raw_cmd == "upgrade" { return handle_upgrade(rest, globals, config)? }
     if raw_cmd == "restore" { return handle_restore(rest, globals, config)? }
     if raw_cmd == "run" { return handle_run(rest, globals, config)? }
     if raw_cmd == "completion" {

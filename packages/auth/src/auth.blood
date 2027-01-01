@@ -3,10 +3,7 @@ namespace vault.auth
 @derive(std.Eq, std.Show)
 pub enum AuthError {
     TooShort,
-    MissingUpper,
-    MissingLower,
-    MissingDigit,
-    MissingSpecial,
+    BlockedPassword,
     Mismatch,
     PromptFailed,
     InvalidUtf8,
@@ -14,38 +11,47 @@ pub enum AuthError {
 
 pub fn password_error_message(err: AuthError) -> str {
     match err {
-        .TooShort => "password must be at least 8 characters".clone(),
-        .MissingUpper => "password must contain at least an uppercase letter".clone(),
-        .MissingLower => "password must contain at least a lowercase letter".clone(),
-        .MissingDigit => "password must contain at least a digit".clone(),
-        .MissingSpecial => "password must contain at least a special character".clone(),
+        .TooShort => "password must be at least 15 characters".clone(),
+        .BlockedPassword => "password is too common; choose a different password".clone(),
         .Mismatch => "passwords do not match".clone(),
         .PromptFailed => "failed to read password".clone(),
         .InvalidUtf8 => "password is not valid UTF-8".clone(),
     }
 }
 
-priv fn is_upper(b: u8) -> bool { b >= 65u8 && b <= 90u8 }
-priv fn is_lower(b: u8) -> bool { b >= 97u8 && b <= 122u8 }
-priv fn is_digit(b: u8) -> bool { b >= 48u8 && b <= 57u8 }
+priv fn is_blocked_password(password: str) -> bool {
+    let normalized = std.text.ascii_lower_str(std.text.trim(password))
+    let blocked: Vec<str> = [
+        "password123456".clone(),
+        "password12345".clone(),
+        "password123456789".clone(),
+        "123456789012345".clone(),
+        "1234567890123456".clone(),
+        "letmein123456789".clone(),
+        "qwertyuiop12345".clone(),
+        "qwertyuiopasdfg".clone(),
+        "correcthorsebatterystaple".clone(),
+        "correct horse battery staple".clone(),
+        "iloveyou12345678".clone(),
+        "welcome123456789".clone(),
+        "admin1234567890".clone(),
+        "abc123456789012".clone(),
+        "monkey1234567890".clone(),
+        "dragon1234567890".clone(),
+        "football1234567".clone(),
+        "sunshine1234567".clone(),
+        "princess1234567".clone(),
+        "trustno1trustno1".clone(),
+    ]
+    for candidate in blocked {
+        if normalized == candidate { return true }
+    }
+    false
+}
 
 pub fn validate_password(password: str) -> Result<(), AuthError> {
-    let bytes = std.bytes.of_str(password)
-    if bytes.len() < 8u64 { return .Err(AuthError.TooShort) }
-    let upper = false
-    let lower = false
-    let digit = false
-    let special = false
-    for b in bytes {
-        if is_upper(b) { upper = true }
-        else if is_lower(b) { lower = true }
-        else if is_digit(b) { digit = true }
-        else { special = true }
-    }
-    if !upper { return .Err(AuthError.MissingUpper) }
-    if !lower { return .Err(AuthError.MissingLower) }
-    if !digit { return .Err(AuthError.MissingDigit) }
-    if !special { return .Err(AuthError.MissingSpecial) }
+    if is_blocked_password(password) { return .Err(AuthError.BlockedPassword) }
+    if std.text.char_count(password) < 15u64 { return .Err(AuthError.TooShort) }
     .Ok(())
 }
 

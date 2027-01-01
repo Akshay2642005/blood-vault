@@ -19,12 +19,37 @@ pub enum CryptoError {
     CiphertextTooShort,
     DecryptFailed,
     ChecksumMismatch,
+    InvalidDescriptor,
+    UnsupportedVersion,
+    InvalidEnvelope,
 }
 
 @derive(std.Eq, std.Show)
 pub struct EncryptedValue {
     pub ciphertext: str,
     pub checksum: str,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct KdfDescriptor {
+    pub kdf_id: str,
+    pub argon2_version: u32,
+    pub m_kib: u32,
+    pub t: u32,
+    pub p: u32,
+    pub salt_len: u32,
+    pub tag_len: u32,
+    pub calibrated_at: str,
+}
+
+@derive(std.Eq, std.Show, std.Json)
+pub struct EnvelopeV2 {
+    pub version: str,
+    pub key_id: str,
+    pub alg_id: str,
+    pub nonce: str,
+    pub ciphertext: str,
+    pub tag: str,
 }
 
 pub fn random_bytes(n: u64) -> Vec<u8> needs { std.sys.Random } fails { CryptoError } {
@@ -160,4 +185,180 @@ pub fn decrypt_and_verify(ciphertext: str, expected_checksum: str, key: [u8]) ->
 
 pub fn wipe(mut bytes: std.bytes.Bytes) {
     bytes.zeroize()
+}
+
+pub fn default_kdf_descriptor() -> KdfDescriptor {
+    KdfDescriptor {
+        kdf_id: "argon2id-v1".clone(),
+        argon2_version: 19u32,
+        m_kib: ARGON2_MEMORY,
+        t: ARGON2_TIME,
+        p: ARGON2_THREADS,
+        salt_len: SALT_SIZE.to_u32(),
+        tag_len: KEY_LENGTH.to_u32(),
+        calibrated_at: "".clone(),
+    }
+}
+
+pub fn derive_key_with_descriptor(password: str, salt: [u8], descriptor: KdfDescriptor) -> Vec<u8> fails { CryptoError } {
+    try {
+        std.crypto.argon2id(
+            std.bytes.of_str(password),
+            salt,
+            descriptor.m_kib,
+            descriptor.t,
+            descriptor.p,
+            descriptor.tag_len.to_u64(),
+        )?
+    } catch {
+        _ => fail .DeriveFailed,
+    }
+}
+
+pub fn kdf_descriptor_to_string(descriptor: KdfDescriptor) -> str {
+    std.json.encode(descriptor)
+}
+
+pub fn parse_kdf_descriptor(text: str) -> Option<KdfDescriptor> {
+    let decoded = std.json.decode<KdfDescriptor>(text) catch {
+        _ => return .None,
+    }
+    .Some(decoded)
+}
+
+pub fn build_aad(fields: [str]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    for field in fields {
+        let raw = std.bytes.of_str(field.clone())
+        out.push_u32_be(raw.len().to_u32())
+        for b in raw {
+            out.push_byte(b)
+        }
+    }
+    out.into_vec()
+}
+
+pub fn envelope_v2_aad(
+    vault_id: str,
+    purpose: str,
+    project_id: str,
+    environment: str,
+    key_or_secret_id: str,
+    secret_version: u64,
+    envelope_version: str,
+    schema_version: u64,
+) -> Vec<u8> {
+    let fields: Vec<str> = [
+        vault_id.clone(),
+        purpose.clone(),
+        project_id.clone(),
+        environment.clone(),
+        key_or_secret_id.clone(),
+        "${secret_version}".clone(),
+        envelope_version.clone(),
+        "${schema_version}".clone(),
+    ]
+    build_aad(fields)
+}
+
+priv fn decode_base64_strict(text: str) -> Option<Vec<u8>> {
+    let raw = std.enc.base64_decode_vec_with(
+        std.bytes.of_str(text.clone()),
+        .Standard,
+        .Strict,
+    ) catch {
+        _ => return .None,
+    }
+    if std.enc.base64_str(raw, .Standard) != text {
+        return .None
+    }
+    .Some(raw)
+}
+
+pub fn encrypt_envelope_v2(
+    plaintext: [u8],
+    dek: [u8],
+    aad: [u8],
+    key_id: str,
+) -> EnvelopeV2 needs { std.sys.Random } fails { CryptoError } {
+    if dek.len() != KEY_SIZE {
+        fail .InvalidKeySize
+    }
+    let nonce = random_bytes(NONCE_SIZE)?
+    let sealed = std.bytes.Bytes.new()
+    try {
+        std.crypto.aes_gcm_seal(dek, nonce, aad, plaintext, mut sealed)?
+    } catch {
+        _ => fail .EncryptFailed,
+    }
+    let sealed_len = sealed.len()
+    if sealed_len < 16u64 {
+        fail .EncryptFailed
+    }
+    let ciphertext_len = sealed_len - 16u64
+    let ciphertext = std.bytes.Bytes.new()
+    let tag = std.bytes.Bytes.new()
+    let i = 0u64
+    for b in sealed.view_of() {
+        if i < ciphertext_len {
+            ciphertext.push_byte(b)
+        } else {
+            tag.push_byte(b)
+        }
+        i += 1u64
+    }
+    EnvelopeV2 {
+        version: "2".clone(),
+        key_id: key_id.clone(),
+        alg_id: "aes-256-gcm".clone(),
+        nonce: std.enc.base64_str(nonce, .Standard),
+        ciphertext: std.enc.base64_str(ciphertext.view_of(), .Standard),
+        tag: std.enc.base64_str(tag.view_of(), .Standard),
+    }
+}
+
+pub fn decrypt_envelope_v2(env: EnvelopeV2, dek: [u8], aad: [u8]) -> Vec<u8> fails { CryptoError } {
+    if dek.len() != KEY_SIZE {
+        fail .InvalidKeySize
+    }
+    if env.version != "2" {
+        fail .UnsupportedVersion
+    }
+    if env.alg_id != "aes-256-gcm" {
+        fail .InvalidEnvelope
+    }
+    let nonce = decode_base64_strict(env.nonce.clone()) ?? fail .InvalidBase64
+    let ciphertext = decode_base64_strict(env.ciphertext.clone()) ?? fail .InvalidBase64
+    let tag = decode_base64_strict(env.tag.clone()) ?? fail .InvalidBase64
+    if nonce.len() != NONCE_SIZE || tag.len() != 16u64 {
+        fail .InvalidEnvelope
+    }
+    let sealed = std.bytes.Bytes.new()
+    for b in ciphertext {
+        sealed.push_byte(b)
+    }
+    for b in tag {
+        sealed.push_byte(b)
+    }
+    let out = std.bytes.Bytes.new()
+    try {
+        std.crypto.aes_gcm_open(dek, nonce, aad, sealed.view_of(), mut out)?
+    } catch {
+        _ => {
+            out.zeroize()
+            fail .DecryptFailed
+        },
+    }
+    out.into_vec()
+}
+
+pub fn encode_envelope_v2(env: EnvelopeV2) -> str {
+    std.json.encode(env)
+}
+
+pub fn decode_envelope_v2(text: str) -> Option<EnvelopeV2> {
+    let decoded = std.json.decode<EnvelopeV2>(text) catch {
+        _ => return .None,
+    }
+    .Some(decoded)
 }

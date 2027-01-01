@@ -116,3 +116,23 @@ test "private writes and hardening reject symlinks and fix existing modes" {
         std.test.assert_eq("symlink and hardening", ok, true)
     }
 }
+
+
+test "restore removes stale sidecars after replacing primary" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/tmp/r")?
+        let primary = "/tmp/r/primary.db".clone()
+        let backup = "/tmp/r/backup.db".clone()
+        std.sys.Fs.write(primary.clone(), std.bytes.of_str("old"))?
+        std.sys.Fs.write("${primary}-wal".clone(), std.bytes.of_str("stale wal"))?
+        std.sys.Fs.write("${primary}-shm".clone(), std.bytes.of_str("stale shm"))?
+        std.sys.Fs.write(backup.clone(), std.bytes.of_str("SQLite format 3\u{0}vault_metadata-new"))?
+        vault.sqlite.restore_files(primary.clone(), backup.clone(), true)?
+        assert !(std.sys.Fs.exists("${primary}-wal".clone()) catch { _ => false })
+        assert !(std.sys.Fs.exists("${primary}-shm".clone()) catch { _ => false })
+        let restored = std.sys.Fs.read_text(primary.clone())?
+        assert restored.contains("vault_metadata-new")
+        let pre = std.sys.Fs.read_text("${primary}.pre-restore".clone())?
+        std.test.assert_eq("pre-restore saved", pre, "old".clone())
+    }
+}

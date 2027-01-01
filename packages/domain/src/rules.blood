@@ -102,3 +102,50 @@ pub fn sort_strings(mut items: Vec<str>) -> Vec<str> {
     }
     out
 }
+
+pub fn parse_secret_ref(raw: str) -> Option<SecretRef> {
+    let parts = std.text.split(raw, "/")
+    if parts.len() != 3u64 { return .None }
+    let project = std.text.trim(parts[0u64])
+    let environment = normalize_environment(std.text.trim(parts[1u64]))
+    let key = parts[2u64].clone()
+    if validate_project_name(project.clone()) is .Err(_) { return .None }
+    if validate_environment_name(environment.clone()) is .Err(_) { return .None }
+    if validate_secret_key(key.clone()) is .Err(_) { return .None }
+    .Some(SecretRef { project: project, environment: environment, key: key })
+}
+
+pub fn parse_env_ref(raw: str) -> Option<EnvRef> {
+    let parts = std.text.split(raw, "/")
+    if parts.len() != 2u64 { return .None }
+    let project = std.text.trim(parts[0u64])
+    let environment = normalize_environment(std.text.trim(parts[1u64]))
+    if validate_project_name(project.clone()) is .Err(_) { return .None }
+    if validate_environment_name(environment.clone()) is .Err(_) { return .None }
+    .Some(EnvRef { project: project, environment: environment })
+}
+
+pub fn secret_ref_path(ref: SecretRef) -> str {
+    let project = std.text.trim(ref.project)
+    let environment = normalize_environment(std.text.trim(ref.environment))
+    "${project}/${environment}/${ref.key}"
+}
+
+pub fn env_ref_path(ref: EnvRef) -> str {
+    let project = std.text.trim(ref.project)
+    let environment = normalize_environment(std.text.trim(ref.environment))
+    "${project}/${environment}"
+}
+
+pub fn validate_secret_ref(ref: SecretRef) -> bool {
+    if validate_project_name(ref.project.clone()) is .Err(_) { return false }
+    let environment = normalize_environment(std.text.trim(ref.environment))
+    if validate_environment_name(environment) is .Err(_) { return false }
+    validate_secret_key(ref.key).is_ok()
+}
+
+pub fn validate_env_ref(ref: EnvRef) -> bool {
+    if validate_project_name(ref.project.clone()) is .Err(_) { return false }
+    let environment = normalize_environment(std.text.trim(ref.environment))
+    validate_environment_name(environment).is_ok()
+}

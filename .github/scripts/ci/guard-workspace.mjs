@@ -8,7 +8,7 @@
 //  the guard reports a notice and passes. Once the workspace exists it checks:
 //    - workspace.blood pins toolchain 0.0.22, members packages/*, no .Net
 //    - package.lock and blood-lint.json exist and are valid
-//    - the nine expected packages exist with unique vault.* names, v0.1.1,
+//    - the nine expected packages exist with unique vault.* names, v0.1.2,
 //      only packages/vault declares the vault.main entry, no .Net / ffi /
 //      Unsafe, no postgres / sync / tombstone member surface
 //    - every package has at least one sibling *_tests.blood file
@@ -142,7 +142,7 @@ if (!existsSync(packagesDir)) {
       seenNames.set(name, dir);
     }
 
-    if (!/\bversion\s*:\s*["']0\.1\.1["']/.test(manifest)) {
+    if (!/\bversion\s*:\s*["']0\.1\.2["']/.test(manifest)) {
       fail(`packages/${dir}/package.blood must declare version "0.1.0"`);
     }
     if (dir === "vault") {
