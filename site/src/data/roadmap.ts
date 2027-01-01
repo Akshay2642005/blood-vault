@@ -16,34 +16,34 @@ export const kanbanColumns: KanbanColumn[] = [
   {
     id: "in-progress",
     title: "In progress",
-    note: "0.1.2 hardening · weeks 3–5",
+    note: "0.1.3 CLI daily driver · weeks 5–8",
     cards: [
       {
-        title: "Envelope v2 and verified reads",
+        title: "A real process wrapper",
         description:
-          "DEK/KEK envelope, canonical AAD, versioned KDF descriptors, tamper-checked reads, and explicit upgrade of v1 fixtures.",
-        meta: "SEC-05/08 · 0.1.2",
+          "Make vault run stream I/O, forward signals, scope injected keys with --only, mask child output, and accept safe secret inputs.",
+        meta: "MEM-01–06 · 0.1.3",
         priority: "P0",
       },
       {
-        title: "Snapshot safe backup and restore",
+        title: "Transfer and metadata round trips",
         description:
-          "Integrity checked local snapshots, atomic rollback safe restore, sidecar handling, and transactional store mutations.",
-        meta: "SEC-11 · DAT-01/05 · 0.1.2",
+          "Safe export and import quoting, deterministic transfer formats, atomic import, and formatting tests across env, JSON, and YAML.",
+        meta: "DAT-06 · 0.1.3",
         priority: "P0",
       },
       {
-        title: "Migration ledger and parse first startup",
+        title: "CLI contract and script mode",
         description:
-          "Track applied migrations with checksums, validate before open, and keep help, version, lock, restore, and completion free of database side effects.",
-        meta: "DAT-04 · PRF-03 · 0.1.2",
+          "Single command table, JSON and error schema, global verbose and quiet flags, doctor and status, dynamic completion, and accessibility flags.",
+        meta: "DX-01–06 · 0.1.3",
         priority: "P0",
       },
       {
-        title: "Session seam and error redaction",
+        title: "Release provenance and platform stance",
         description:
-          "Session cache seam with in memory test double, error redaction sentinels, and metadata only reads.",
-        meta: "ARC-02 · SEC-12 · 0.1.2",
+          "Artifact attestations, CycloneDX SBOM, checksum verification docs, and a verified Linux and macOS smoke matrix.",
+        meta: "SUP-03/09 · 0.1.3",
         priority: "P0",
       },
     ],
@@ -86,8 +86,26 @@ export const kanbanColumns: KanbanColumn[] = [
   {
     id: "completed",
     title: "Completed",
-    note: "v0.1.1 shipped 2026-12-29; v0.1.0 baseline shipped 2026-12-26",
+    note: "v0.1.2 shipped 2027-01-01; v0.1.1 shipped 2026-12-29; v0.1.0 shipped 2026-12-26",
     cards: [
+      {
+        title: "Envelope v2 and verified reads",
+        description:
+          "Random DEK wrapped by the password key, canonical AAD, KDF descriptor, strict UTF-8, metadata only version paths, and explicit vault upgrade.",
+        meta: "v0.1.2",
+      },
+      {
+        title: "Transactional data safety",
+        description:
+          "Migration ledger with checksums, parse before open for offline commands, transactional secret and project mutations, backup integrity checks, and sidecar cleanup.",
+        meta: "v0.1.2",
+      },
+      {
+        title: "Password and session foundations",
+        description:
+          "15 character passphrase policy with offline blocklist, session TTL policy, SessionCache disabled and in memory adapters, and metadata editing command.",
+        meta: "v0.1.2",
+      },
       {
         title: "Stage 0 capability evidence",
         description:
